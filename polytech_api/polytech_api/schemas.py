@@ -27,7 +27,7 @@ IsoDate = Annotated[Date, BeforeValidator(validate_date_format)]
 
 
 class ScheduleRequest(BaseModel):
-    group: str = Field(pattern=r"^[0-9]{3}-[0-9]{3}$")
+    group: str = Field(pattern=r"^[0-9]{3}-[0-9]{3,4}$")
     start: IsoDate = Field(default_factory=Date.today)
     end: IsoDate = Field(default_factory=Date.today)
 
@@ -63,7 +63,7 @@ def current_semester() -> str:
 
 
 class SessionTaskRequest(BaseModel):
-    group: str = Field(pattern=r"^[0-9]{3}-[0-9]{3}$")
+    group: str = Field(pattern=r"^[0-9]{3}-[0-9]{3,4}$")
     semester: str = Field(pattern=r"^[0-9]{4}-[12]$", default_factory=current_semester)
 
 
@@ -97,12 +97,12 @@ class SessionTaskResponse(RootModel[list[SessionSubjectItem]]):
 
 
 class DeadlineParseRequest(BaseModel):
-    group: str = Field(pattern=r"^[0-9]{3}-[0-9]{3}$")
+    group: str = Field(pattern=r"^[0-9]{3}-[0-9]{3,4}$")
     text: NonBlankText
 
 
 class DeadlineConfirmRequest(BaseModel):
-    group: str = Field(pattern=r"^[0-9]{3}-[0-9]{3}$")
+    group: str = Field(pattern=r"^[0-9]{3}-[0-9]{3,4}$")
     date: IsoDate
     subject: NonBlankText
     deadline: NonBlankText
