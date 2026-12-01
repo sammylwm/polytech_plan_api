@@ -140,7 +140,7 @@ def _date_intervals(value: str, start: date, end: date) -> list[tuple[date, date
     intervals = []
     for year in range(max(1, start.year - 1), end.year + 2):
         interval_start = date(year, first_month, int(first_day))
-        end_year = year + (last_month, int(last_day)) < (first_month, int(first_day))
+        end_year = (last_month, int(last_day)) < (first_month, int(first_day))
         interval_end = date(year + int(end_year), last_month, int(last_day))
         if interval_start <= end and interval_end >= start:
             intervals.append((interval_start, interval_end))
