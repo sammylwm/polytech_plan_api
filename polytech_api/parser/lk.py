@@ -10,7 +10,9 @@ from .schemas import Lesson
 
 LOGIN_URL = "https://old-e.mospolytech.ru/index.php"
 SCHEDULE_PAGE_URL = "https://old-e.mospolytech.ru/index.php?p=rasp"
+TEACHERS_PAGE_URL = "https://old-e.mospolytech.ru/index.php?p=rasp_teachers"
 GROUP_HTML_URL = "https://rasp.dmami.ru/site/group-html"
+TEACHER_HTML_URL = "https://kaf.dmami.ru/lessons/teacher-html"
 COOKIE_NAME = "MPU_LK_SESSID"
 WEEKDAYS = {
     "понедельник": 1,
@@ -69,8 +71,31 @@ def _page_schedule_params(page_text):
     group = re.search(r"encodeURIComponent\(['\"]([^'\"]+)['\"]\)", page_text)
     token = re.search(r"[&?]token=([\w-]+)", page_text)
     if group is None or token is None:
-        raise LKError("Неверный логин или пароль")
+        return None
     return group.group(1), token.group(1)
+
+
+def _account_name(*page_texts):
+    pattern = re.compile(
+        r"([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){1,2})\s+Дата\s+рождения\s*:?\s+",
+        re.IGNORECASE,
+    )
+    for page_text in page_texts:
+        text = BeautifulSoup(page_text, "html.parser").get_text(" ", strip=True)
+        match = pattern.search(text)
+        if match:
+            return re.sub(r"\s+", " ", match.group(1)).strip()
+    return None
+
+
+def _teacher_id(page_text, teacher_name):
+    soup = BeautifulSoup(page_text, "html.parser")
+    normalized_name = " ".join(teacher_name.casefold().split())
+    for option in soup.select("#pps_select option[value]"):
+        option_name = " ".join(option.get_text(" ", strip=True).casefold().split())
+        if option_name == normalized_name:
+            return option["value"]
+    raise LKError("Преподаватель из учетной карточки не найден в списке расписаний")
 
 
 async def login_lk(login: str, password: str) -> tuple[str, str]:
@@ -107,8 +132,12 @@ async def login_lk(login: str, password: str) -> tuple[str, str]:
 
         schedule_page = await client.get(SCHEDULE_PAGE_URL)
         schedule_page.raise_for_status()
-        group, _ = _page_schedule_params(schedule_page.text)
-        return token, group
+        schedule_params = _page_schedule_params(schedule_page.text)
+        if schedule_params is not None:
+            return token, schedule_params[0]
+        if _account_name(response.text, schedule_page.text) is not None:
+            return token, "prepod"
+        raise LKError("Не удалось определить группу или ФИО аккаунта")
 
 
 async def logout_lk(token: str) -> None:
@@ -233,7 +262,28 @@ async def get_lk_schedule(
     ) as client:
         portal = await client.get(SCHEDULE_PAGE_URL)
         portal.raise_for_status()
-        group, schedule_token = _page_schedule_params(portal.text)
+        schedule_params = _page_schedule_params(portal.text)
+        if schedule_params is None:
+            account_page = await client.get(LOGIN_URL)
+            account_page.raise_for_status()
+            teacher_name = _account_name(portal.text, account_page.text)
+            if teacher_name is None:
+                raise LKError(
+                    "Не удалось определить ФИО преподавателя в личном кабинете"
+                )
+            teachers_page = await client.get(TEACHERS_PAGE_URL)
+            teachers_page.raise_for_status()
+            teacher_id = _teacher_id(teachers_page.text, teacher_name)
+            schedule = await client.get(
+                TEACHER_HTML_URL,
+                params={"id": teacher_id},
+                headers={"Referer": TEACHERS_PAGE_URL},
+            )
+            schedule.raise_for_status()
+            if "schedule-day" not in schedule.text:
+                raise LKError("Не удалось получить расписание преподавателя")
+            return "prepod", parse_schedule_html(schedule.text, start, end)
+        group, schedule_token = schedule_params
 
     async with httpx.AsyncClient(follow_redirects=True, timeout=30) as schedule_client:
         schedule = await schedule_client.get(

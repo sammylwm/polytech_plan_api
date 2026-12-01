@@ -54,7 +54,6 @@ from .schemas import (
     UserExitResponse,
 )
 
-
 DeadlineCreateBody = Annotated[
     DeadlineCreateRequest,
     conditional_type(
@@ -227,7 +226,9 @@ class DeadlineContoller(Controller[PydanticSerializer]):
         status_code=HTTPStatus.CREATED,
         extra_responses=[
             ResponseSpec(dict[str, str], status_code=HTTPStatus.CONFLICT),
-            ResponseSpec(dict[str, str], status_code=HTTPStatus.REQUEST_ENTITY_TOO_LARGE),
+            ResponseSpec(
+                dict[str, str], status_code=HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+            ),
             ResponseSpec(dict[str, str], status_code=HTTPStatus.UNPROCESSABLE_ENTITY),
         ],
     )
@@ -279,7 +280,9 @@ def session_subject_item(
 ) -> SessionSubjectItem:
     return SessionSubjectItem(
         subject=subject,
-        text="\n".join(f"{number}. {task.text}" for number, task in enumerate(tasks, 1)),
+        text="\n".join(
+            f"{number}. {task.text}" for number, task in enumerate(tasks, 1)
+        ),
         tasks=tasks,
     )
 
@@ -295,7 +298,8 @@ class SessionTaskController(Controller[PydanticSerializer]):
         return SessionTaskResponse(
             root=[
                 session_subject_item(
-                    subject, [session_task_item(task, parsed_query.group) for task in items]
+                    subject,
+                    [session_task_item(task, parsed_query.group) for task in items],
                 )
                 for subject, items in groupby(tasks, key=attrgetter("subject"))
             ]
@@ -337,7 +341,10 @@ class SessionTaskController(Controller[PydanticSerializer]):
         existing_subjects = list(
             SessionTask.objects.filter(
                 group__name=request.group, semester=request.semester
-            ).order_by("subject").values_list("subject", flat=True).distinct()
+            )
+            .order_by("subject")
+            .values_list("subject", flat=True)
+            .distinct()
         )
         try:
             parsed = parse_session_tasks(request.text, request.group, existing_subjects)
@@ -352,7 +359,9 @@ class SessionTaskController(Controller[PydanticSerializer]):
             ) from exc
 
         with transaction.atomic():
-            group, _ = Group.objects.select_for_update().get_or_create(name=request.group)
+            group, _ = Group.objects.select_for_update().get_or_create(
+                name=request.group
+            )
             tasks = SessionTask.objects.filter(
                 group=group, semester=request.semester, subject=parsed.subject
             )
@@ -366,7 +375,10 @@ class SessionTaskController(Controller[PydanticSerializer]):
                 )
             return session_subject_item(
                 parsed.subject,
-                [session_task_item(task, request.group) for task in tasks.order_by("pk")],
+                [
+                    session_task_item(task, request.group)
+                    for task in tasks.order_by("pk")
+                ],
             )
 
     @validate(
@@ -415,7 +427,9 @@ class DeadlineConfirmController(Controller[PydanticSerializer]):
         status_code=HTTPStatus.OK,
         extra_responses=[
             ResponseSpec(dict[str, str], status_code=HTTPStatus.CONFLICT),
-            ResponseSpec(dict[str, str], status_code=HTTPStatus.REQUEST_ENTITY_TOO_LARGE),
+            ResponseSpec(
+                dict[str, str], status_code=HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+            ),
             ResponseSpec(dict[str, str], status_code=HTTPStatus.UNPROCESSABLE_ENTITY),
             ResponseSpec(dict[str, str], status_code=HTTPStatus.SERVICE_UNAVAILABLE),
         ],
@@ -435,7 +449,9 @@ class DeadlineConfirmController(Controller[PydanticSerializer]):
                 )
                 if uploads and status != "created":
                     raise APIError(
-                        {"detail": "Дедлайн уже существует. Вложения принимаются при создании."},
+                        {
+                            "detail": "Дедлайн уже существует. Вложения принимаются при создании."
+                        },
                         status_code=HTTPStatus.CONFLICT,
                     )
                 save_attachments(deadline)
