@@ -127,7 +127,7 @@ class ScheduleController(Controller[PydanticSerializer]):
             )
         try:
             group, lessons = await get_lk_schedule(
-                token.strip(), parsed_query.start, parsed_query.end
+                token.strip(), parsed_query.start, parsed_query.end, parsed_query.group
             )
         except LKError as exc:
             raise APIError(

@@ -169,8 +169,15 @@ async def login_lk(login: str, password: str) -> tuple[str, str]:
         schedule_params = _page_schedule_params(schedule_page.text)
         if schedule_params is not None:
             return token, schedule_params[0]
-        if _account_name(response.text, schedule_page.text) is not None:
-            return token, "prepod"
+        account_page = await client.get(LOGIN_URL)
+        account_page.raise_for_status()
+        teacher_name = _account_name(
+            response.text, schedule_page.text, account_page.text
+        )
+        if teacher_name is not None:
+            teachers_page = await client.get(TEACHERS_PAGE_URL)
+            teachers_page.raise_for_status()
+            return token, _teacher_id(teachers_page.text, teacher_name)
         raise LKError("Не удалось определить группу или ФИО аккаунта")
 
 
@@ -289,7 +296,7 @@ def parse_schedule_html(html: str, start: date, end: date) -> list[Lesson]:
 
 
 async def get_lk_schedule(
-    token: str, start: date, end: date
+    token: str, start: date, end: date, requested_group: str | None = None
 ) -> tuple[str, list[Lesson]]:
     async with httpx.AsyncClient(
         cookies={COOKIE_NAME: token}, follow_redirects=True, timeout=30
@@ -298,16 +305,18 @@ async def get_lk_schedule(
         portal.raise_for_status()
         schedule_params = _page_schedule_params(portal.text)
         if schedule_params is None:
-            account_page = await client.get(LOGIN_URL)
-            account_page.raise_for_status()
-            teacher_name = _account_name(portal.text, account_page.text)
-            if teacher_name is None:
-                raise LKError(
-                    "Не удалось определить ФИО преподавателя в личном кабинете"
-                )
-            teachers_page = await client.get(TEACHERS_PAGE_URL)
-            teachers_page.raise_for_status()
-            teacher_id = _teacher_id(teachers_page.text, teacher_name)
+            teacher_id = requested_group
+            if not teacher_id or not teacher_id.isdecimal():
+                account_page = await client.get(LOGIN_URL)
+                account_page.raise_for_status()
+                teacher_name = _account_name(portal.text, account_page.text)
+                if teacher_name is None:
+                    raise LKError(
+                        "Не удалось определить ФИО преподавателя в личном кабинете"
+                    )
+                teachers_page = await client.get(TEACHERS_PAGE_URL)
+                teachers_page.raise_for_status()
+                teacher_id = _teacher_id(teachers_page.text, teacher_name)
             schedule = await client.get(
                 TEACHER_HTML_URL,
                 params={"id": teacher_id},
@@ -316,7 +325,7 @@ async def get_lk_schedule(
             schedule.raise_for_status()
             if "schedule-day" not in schedule.text:
                 raise LKError("Не удалось получить расписание преподавателя")
-            return "prepod", parse_schedule_html(schedule.text, start, end)
+            return teacher_id, parse_schedule_html(schedule.text, start, end)
         group, schedule_token = schedule_params
 
     async with httpx.AsyncClient(follow_redirects=True, timeout=30) as schedule_client:

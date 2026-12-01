@@ -27,7 +27,7 @@ IsoDate = Annotated[Date, BeforeValidator(validate_date_format)]
 
 
 class ScheduleRequest(BaseModel):
-    group: str = Field(pattern=r"^(?:[0-9]{3}-[0-9]{3,4}|prepod)$")
+    group: str = Field(pattern=r"^(?:[0-9]{3}-[0-9]{3,4}|[0-9]+|prepod)$")
     start: IsoDate = Field(default_factory=Date.today)
     end: IsoDate = Field(default_factory=Date.today)
 
