@@ -125,10 +125,11 @@ def _teacher_id(page_text, teacher_name):
         ):
             partial_matches.append(teacher_id)
     matches = exact_matches or partial_matches
-    if len(matches) == 1:
+    if matches:
         return matches[0]
     raise LKError(
-        f"Преподаватель «{teacher_name}» не найден или неоднозначен в списке расписаний"
+        f"Преподаватель «{teacher_name}» не найден в списке расписаний "
+        f"(загружено вариантов: {len(options)})"
     )
 
 
