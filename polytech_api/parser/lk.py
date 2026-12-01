@@ -1,5 +1,6 @@
 import re
 from datetime import date
+from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -89,47 +90,59 @@ def _account_name(*page_texts):
 
 
 def _teacher_id(page_text, teacher_name):
-    soup = BeautifulSoup(page_text, "html.parser")
-
     def normalize(value):
         return re.sub(
             r"[^a-zа-яё0-9]+", " ", value.casefold().replace("ё", "е")
         ).split()
 
-    teacher_parts = normalize(teacher_name)
+    def find_matches(options):
+        teacher_parts = normalize(teacher_name)
+        exact_matches = []
+        partial_matches = []
+        for option in options:
+            teacher_id = option.get("value", "").strip()
+            if not teacher_id or teacher_id == "0":
+                continue
+            option_name = normalize(option.get_text(" ", strip=True))
+            if option_name == teacher_parts:
+                exact_matches.append(teacher_id)
+                continue
+            if len(teacher_parts) < 2 or len(option_name) < 2:
+                continue
+            if option_name[:2] != teacher_parts[:2]:
+                continue
+            teacher_middle = teacher_parts[2:]
+            option_middle = option_name[2:]
+            if len(option_middle) > len(teacher_middle):
+                continue
+            if all(
+                teacher_middle[index].startswith(option_part)
+                or option_part.startswith(teacher_middle[index])
+                for index, option_part in enumerate(option_middle)
+            ):
+                partial_matches.append(teacher_id)
+        return exact_matches or partial_matches
+
+    soup = BeautifulSoup(page_text, "html.parser")
     options = soup.select("#pps_select option[value]") or soup.select(
         "select option[value]"
     )
-    exact_matches = []
-    partial_matches = []
-    for option in options:
-        teacher_id = option.get("value", "").strip()
-        if not teacher_id or teacher_id == "0":
-            continue
-        option_name = normalize(option.get_text(" ", strip=True))
-        if option_name == teacher_parts:
-            exact_matches.append(teacher_id)
-            continue
-        if len(teacher_parts) < 2 or len(option_name) < 2:
-            continue
-        if option_name[:2] != teacher_parts[:2]:
-            continue
-        teacher_middle = teacher_parts[2:]
-        option_middle = option_name[2:]
-        if len(option_middle) > len(teacher_middle):
-            continue
-        if all(
-            teacher_middle[index].startswith(option_part)
-            or option_part.startswith(teacher_middle[index])
-            for index, option_part in enumerate(option_middle)
-        ):
-            partial_matches.append(teacher_id)
-    matches = exact_matches or partial_matches
+    matches = find_matches(options)
     if matches:
         return matches[0]
+    cached_page = Path(__file__).with_name("teachers.html")
+    cached_options = []
+    if cached_page.is_file():
+        cached_soup = BeautifulSoup(
+            cached_page.read_text(encoding="utf-8"), "html.parser"
+        )
+        cached_options = cached_soup.select("#pps_select option[value]")
+        matches = find_matches(cached_options)
+        if matches:
+            return matches[0]
     raise LKError(
         f"Преподаватель «{teacher_name}» не найден в списке расписаний "
-        f"(загружено вариантов: {len(options)})"
+        f"(загружено вариантов: {len(options)}, кэш: {len(cached_options)})"
     )
 
 
