@@ -235,6 +235,24 @@ def _date_intervals(value: str, start: date, end: date) -> list[tuple[date, date
     return intervals
 
 
+def _teacher_date_intervals(value: str, start: date, end: date) -> list[tuple[date, date]]:
+    normalized = value.strip().lower()
+    if re.search(r"\d{1,2}\s+[а-яё]+\s*-", normalized):
+        return _date_intervals(normalized, start, end)
+    match = re.search(r"(\d{1,2})\s+([а-яё]+)", normalized)
+    if match is None:
+        return [(start, end)]
+    day, month_name = match.groups()
+    month = _parse_month(month_name)
+    if month is None:
+        return [(start, end)]
+    return [
+        (lesson_date, lesson_date)
+        for year in range(max(1, start.year - 1), end.year + 2)
+        if start <= (lesson_date := date(year, month, int(day))) <= end
+    ]
+
+
 def _time_range(value: str, pair_number: int) -> tuple[str, str]:
     matches = re.findall(r"\d{1,2}:\d{2}", value)
     if len(matches) < 2:
@@ -313,6 +331,66 @@ def parse_schedule_html(html: str, start: date, end: date) -> list[Lesson]:
     return expand(lessons, start, end)
 
 
+def parse_teacher_schedule_html(html: str, start: date, end: date) -> list[Lesson]:
+    soup = BeautifulSoup(html, "html.parser")
+    rows = soup.select("table.grid tr.grid__row")
+    if not rows:
+        raise LKError("В ответе отсутствует таблица расписания преподавателя")
+    lessons = []
+    for pair_number, row in enumerate(rows, start=1):
+        if pair_number not in PAIR_TIMES:
+            continue
+        time_element = row.select_one("th.grid__time")
+        start_time, end_time = _time_range(
+            time_element.get_text(" ", strip=True) if time_element else "",
+            pair_number,
+        )
+        for cell in row.select("td[data-day-id]"):
+            try:
+                weekday = int(cell["data-day-id"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not 1 <= weekday <= 7:
+                continue
+            for item in cell.select(".lesson"):
+                subject_element = item.select_one(".lesson__subject")
+                if subject_element is None:
+                    continue
+                subject, lesson_type = _lesson_type_and_subject(
+                    subject_element.get_text(" ", strip=True)
+                )
+                date_element = item.select_one(".lesson__date")
+                intervals = _teacher_date_intervals(
+                    date_element.get_text(" ", strip=True) if date_element else "",
+                    start,
+                    end,
+                )
+                if not intervals:
+                    continue
+                rooms = [
+                    room.get_text(" ", strip=True)
+                    for room in item.select(".lesson__auditory")
+                    if room.get_text(" ", strip=True)
+                ]
+                link_element = item.select_one("a[href]")
+                for date_from, date_to in intervals:
+                    lessons.append(
+                        Lesson(
+                            subject=subject,
+                            pair=pair_number,
+                            start=start_time,
+                            end=end_time,
+                            rooms=rooms,
+                            type=lesson_type,
+                            weekday=weekday,
+                            date_from=date_from,
+                            date_to=date_to,
+                            link=link_element.get("href") if link_element else None,
+                        )
+                    )
+    return expand(lessons, start, end)
+
+
 async def get_lk_schedule(
     token: str, start: date, end: date, requested_group: str | None = None
 ) -> tuple[str, list[Lesson]]:
@@ -322,9 +400,10 @@ async def get_lk_schedule(
         portal = await client.get(SCHEDULE_PAGE_URL)
         portal.raise_for_status()
         schedule_params = _page_schedule_params(portal.text)
-        if schedule_params is None:
-            teacher_id = requested_group
-            if not teacher_id or not teacher_id.isdecimal():
+        is_teacher = requested_group is not None and requested_group.isdecimal()
+        if is_teacher or schedule_params is None:
+            teacher_id = requested_group if is_teacher else None
+            if teacher_id is None:
                 account_page = await client.get(LOGIN_URL)
                 account_page.raise_for_status()
                 teacher_name = _account_name(portal.text, account_page.text)
@@ -344,9 +423,7 @@ async def get_lk_schedule(
                 headers={"Referer": TEACHERS_PAGE_URL},
             )
             schedule.raise_for_status()
-            if "schedule-day" not in schedule.text:
-                raise LKError("Не удалось получить расписание преподавателя")
-            return teacher_id, parse_schedule_html(schedule.text, start, end)
+            return teacher_id, parse_teacher_schedule_html(schedule.text, start, end)
         group, schedule_token = schedule_params
 
     async with httpx.AsyncClient(follow_redirects=True, timeout=30) as schedule_client:
