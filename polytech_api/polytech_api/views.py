@@ -110,6 +110,14 @@ def deadline_item(request: HttpRequest, deadline: Deadline, group: str) -> Deadl
 
 
 class ScheduleController(Controller[PydanticSerializer]):
+    @modify(
+        status_code=HTTPStatus.OK,
+        extra_responses=[
+            ResponseSpec(dict[str, str], status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(dict[str, str], status_code=HTTPStatus.FORBIDDEN),
+            ResponseSpec(dict[str, str], status_code=HTTPStatus.BAD_GATEWAY),
+        ],
+    )
     async def get(self, parsed_query: Query[ScheduleRequest]) -> ScheduleResponse:
         authorization = self.request.headers.get("Authorization", "")
         scheme, _, token = authorization.partition(" ")
