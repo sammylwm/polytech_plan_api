@@ -372,6 +372,11 @@ def parse_teacher_schedule_html(html: str, start: date, end: date) -> list[Lesso
                     for room in item.select(".lesson__auditory")
                     if room.get_text(" ", strip=True)
                 ]
+                groups = [
+                    group.get_text(" ", strip=True)
+                    for group in item.select(".lesson__group, .lesson__groups")
+                    if group.get_text(" ", strip=True)
+                ]
                 link_element = item.select_one("a[href]")
                 for date_from, date_to in intervals:
                     lessons.append(
@@ -380,6 +385,7 @@ def parse_teacher_schedule_html(html: str, start: date, end: date) -> list[Lesso
                             pair=pair_number,
                             start=start_time,
                             end=end_time,
+                            groups=groups,
                             rooms=rooms,
                             type=lesson_type,
                             weekday=weekday,

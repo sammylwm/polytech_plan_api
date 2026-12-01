@@ -17,6 +17,7 @@ class Lesson(BaseModel):
     start: str
     end: str
     teacher: str = ""
+    groups: list[str] = Field(default_factory=list)
     rooms: list[str] = Field(default_factory=list)
     type: str = ""
     weekday: int | None = Field(default=None, ge=1, le=7)
