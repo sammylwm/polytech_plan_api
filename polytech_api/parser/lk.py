@@ -176,9 +176,13 @@ async def login_lk(login: str, password: str) -> tuple[str, str]:
             response.text, schedule_page.text, account_page.text
         )
         if teacher_name is not None:
-            teachers_page = await client.get(TEACHERS_PAGE_URL)
-            teachers_page.raise_for_status()
-            return token, _teacher_id(teachers_page.text, teacher_name)
+            try:
+                teacher_id = _teacher_id(schedule_page.text, teacher_name)
+            except LKError:
+                teachers_page = await client.get(TEACHERS_PAGE_URL)
+                teachers_page.raise_for_status()
+                teacher_id = _teacher_id(teachers_page.text, teacher_name)
+            return token, teacher_id
         raise LKError("Не удалось определить группу или ФИО аккаунта")
 
 
@@ -315,9 +319,12 @@ async def get_lk_schedule(
                     raise LKError(
                         "Не удалось определить ФИО преподавателя в личном кабинете"
                     )
-                teachers_page = await client.get(TEACHERS_PAGE_URL)
-                teachers_page.raise_for_status()
-                teacher_id = _teacher_id(teachers_page.text, teacher_name)
+                try:
+                    teacher_id = _teacher_id(portal.text, teacher_name)
+                except LKError:
+                    teachers_page = await client.get(TEACHERS_PAGE_URL)
+                    teachers_page.raise_for_status()
+                    teacher_id = _teacher_id(teachers_page.text, teacher_name)
             schedule = await client.get(
                 TEACHER_HTML_URL,
                 params={"id": teacher_id},
