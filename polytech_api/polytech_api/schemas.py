@@ -55,6 +55,20 @@ class DeadlineDeleteRequest(BaseModel):
 NonBlankText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+class UserAuthRequest(BaseModel):
+    login: NonBlankText
+    password: NonBlankText
+
+
+class UserAuthResponse(BaseModel):
+    token: str
+    group: str
+
+
+class UserExitResponse(BaseModel):
+    detail: str
+
+
 def current_semester() -> str:
     day = datetime.now(ZoneInfo("Europe/Moscow")).date()
     if day.month == 1:

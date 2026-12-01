@@ -10,6 +10,16 @@ router = Router(
     "api/",
     [
         path(
+            "user/auth/",
+            views.UserAuthController.as_view(),
+            name="user-auth",
+        ),
+        path(
+            "user/exit/",
+            views.UserExitController.as_view(),
+            name="user-exit",
+        ),
+        path(
             "schedule/",
             views.ScheduleController.as_view(),
             name="schedule",
