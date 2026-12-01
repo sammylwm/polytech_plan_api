@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from http import HTTPStatus
 from itertools import groupby
@@ -72,6 +73,8 @@ DeadlineConfirmBody = Annotated[
         }
     ),
 ]
+
+logger = logging.getLogger(__name__)
 
 
 def deadlines_for_period(query: ScheduleRequest) -> QuerySet[Deadline]:
@@ -162,10 +165,12 @@ class UserAuthController(Controller[PydanticSerializer]):
         try:
             token, group = await login_lk(parsed_body.login, parsed_body.password)
         except LKError as exc:
+            logger.warning("Personal cabinet authentication failed: %s", exc)
             raise APIError(
                 {"detail": str(exc)}, status_code=HTTPStatus.UNAUTHORIZED
             ) from exc
         except httpx.HTTPError as exc:
+            logger.exception("Personal cabinet authentication request failed")
             raise APIError(
                 {"detail": "Личный кабинет временно недоступен"},
                 status_code=HTTPStatus.BAD_GATEWAY,
