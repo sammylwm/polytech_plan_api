@@ -90,12 +90,46 @@ def _account_name(*page_texts):
 
 def _teacher_id(page_text, teacher_name):
     soup = BeautifulSoup(page_text, "html.parser")
-    normalized_name = " ".join(teacher_name.casefold().split())
-    for option in soup.select("#pps_select option[value]"):
-        option_name = " ".join(option.get_text(" ", strip=True).casefold().split())
-        if option_name == normalized_name:
-            return option["value"]
-    raise LKError("Преподаватель из учетной карточки не найден в списке расписаний")
+
+    def normalize(value):
+        return re.sub(
+            r"[^a-zа-яё0-9]+", " ", value.casefold().replace("ё", "е")
+        ).split()
+
+    teacher_parts = normalize(teacher_name)
+    options = soup.select("#pps_select option[value]") or soup.select(
+        "select option[value]"
+    )
+    exact_matches = []
+    partial_matches = []
+    for option in options:
+        teacher_id = option.get("value", "").strip()
+        if not teacher_id or teacher_id == "0":
+            continue
+        option_name = normalize(option.get_text(" ", strip=True))
+        if option_name == teacher_parts:
+            exact_matches.append(teacher_id)
+            continue
+        if len(teacher_parts) < 2 or len(option_name) < 2:
+            continue
+        if option_name[:2] != teacher_parts[:2]:
+            continue
+        teacher_middle = teacher_parts[2:]
+        option_middle = option_name[2:]
+        if len(option_middle) > len(teacher_middle):
+            continue
+        if all(
+            teacher_middle[index].startswith(option_part)
+            or option_part.startswith(teacher_middle[index])
+            for index, option_part in enumerate(option_middle)
+        ):
+            partial_matches.append(teacher_id)
+    matches = exact_matches or partial_matches
+    if len(matches) == 1:
+        return matches[0]
+    raise LKError(
+        f"Преподаватель «{teacher_name}» не найден или неоднозначен в списке расписаний"
+    )
 
 
 async def login_lk(login: str, password: str) -> tuple[str, str]:
