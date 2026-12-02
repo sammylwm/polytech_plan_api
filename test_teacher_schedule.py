@@ -1,12 +1,15 @@
 import argparse
+import asyncio
 import json
 from datetime import date, timedelta
+import re
 
 import httpx
 
 from polytech_api.parser.lk import TEACHER_HTML_URL, parse_teacher_schedule_html
+from polytech_api.parser.schedule import get_schedule_period
 
-TEACHER_ID = "1659"
+GROUP_PATTERN = re.compile(r"\d{3}-\d{3,4}")
 
 
 def fetch_teacher_schedule(teacher_id: str) -> str:
@@ -37,7 +40,11 @@ def parse_requested_days(values: list[str]) -> list[date]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--teacher", default=TEACHER_ID)
+    parser.add_argument(
+        "--target",
+        required=True,
+        help="числовой ID преподавателя или номер группы вида 261-329",
+    )
     parser.add_argument(
         "--days",
         nargs="+",
@@ -47,12 +54,17 @@ def main() -> None:
     )
     args = parser.parse_args()
     requested_dates = parse_requested_days(args.days)
-    html = fetch_teacher_schedule(args.teacher)
-    lessons = parse_teacher_schedule_html(
-        html,
-        min(requested_dates),
-        max(requested_dates),
-    )
+    start = min(requested_dates)
+    end = max(requested_dates)
+    if GROUP_PATTERN.fullmatch(args.target):
+        lessons = asyncio.run(get_schedule_period(args.target, start, end))
+    elif args.target.isdecimal():
+        html = fetch_teacher_schedule(args.target)
+        lessons = parse_teacher_schedule_html(html, start, end)
+    else:
+        raise SystemExit(
+            "Цель должна быть числовым ID преподавателя или группой формата NNN-NNN/NNNN"
+        )
     requested_date_set = set(requested_dates)
     response = {
         "lessons": [
