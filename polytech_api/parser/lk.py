@@ -66,15 +66,36 @@ def _page_schedule_group(page_text):
 
 
 def _account_name(*page_texts):
-    pattern = re.compile(
+    account_card_pattern = re.compile(
+        r"([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){1,2})\s+"
+        r"Номер\s+личного\s+дела",
+        re.IGNORECASE,
+    )
+    birth_date_pattern = re.compile(
         r"([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){1,2})\s+Дата\s+рождения\s*:?\s+",
         re.IGNORECASE,
     )
+    labeled_name_pattern = re.compile(
+        r"(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:：]?\s*"
+        r"([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){1,2})",
+        re.IGNORECASE,
+    )
+    name_pattern = re.compile(r"[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){1,2}")
     for page_text in page_texts:
-        text = BeautifulSoup(page_text, "html.parser").get_text(" ", strip=True)
-        match = pattern.search(text)
-        if match:
-            return re.sub(r"\s+", " ", match.group(1)).strip()
+        soup = BeautifulSoup(page_text, "html.parser")
+        text = soup.get_text(" ", strip=True)
+        for pattern in (
+            account_card_pattern,
+            birth_date_pattern,
+            labeled_name_pattern,
+        ):
+            match = pattern.search(text)
+            if match:
+                return re.sub(r"\s+", " ", match.group(1)).strip()
+        for element in soup.select(".fio, .user-name, .profile-name, [data-fio]"):
+            candidate = element.get("data-fio") or element.get_text(" ", strip=True)
+            if name_pattern.fullmatch(candidate):
+                return candidate
     return None
 
 
@@ -175,7 +196,7 @@ async def login_lk(login: str, password: str) -> tuple[str, str]:
             account_page = await client.get(LOGIN_URL)
             account_page.raise_for_status()
             fio = _account_name(account_page.text)
-        if fio is None:
+        if fio is None and schedule_group is None:
             raise LKError("Не удалось определить ФИО аккаунта")
         if schedule_group is not None:
             identifier = schedule_group
@@ -188,7 +209,7 @@ async def login_lk(login: str, password: str) -> tuple[str, str]:
                 identifier = _teacher_id(teachers_page.text, fio)
         response = await client.get(LOGIN_URL, params={"logout": ""})
         response.raise_for_status()
-        return identifier, fio
+        return identifier, fio or ""
 
 
 def _parse_month(value: str) -> int | None:
