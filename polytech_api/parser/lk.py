@@ -6,24 +6,14 @@ from urllib.parse import urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from .schedule import PAIR_TIMES, expand
+from .schedule import PAIR_TIMES, expand, get_schedule_period
 from .schemas import Lesson
 
 LOGIN_URL = "https://old-e.mospolytech.ru/index.php"
 SCHEDULE_PAGE_URL = "https://old-e.mospolytech.ru/index.php?p=rasp"
 TEACHERS_PAGE_URL = "https://old-e.mospolytech.ru/index.php?p=rasp_teachers"
-GROUP_HTML_URL = "https://rasp.dmami.ru/site/group-html"
 TEACHER_HTML_URL = "https://kaf.dmami.ru/lessons/teacher-html"
 COOKIE_NAME = "MPU_LK_SESSID"
-WEEKDAYS = {
-    "понедельник": 1,
-    "вторник": 2,
-    "среда": 3,
-    "четверг": 4,
-    "пятница": 5,
-    "суббота": 6,
-    "воскресенье": 7,
-}
 MONTHS = {
     "янв": 1,
     "фев": 2,
@@ -68,12 +58,11 @@ def _login_form(soup):
     return None
 
 
-def _page_schedule_params(page_text):
+def _page_schedule_group(page_text):
     group = re.search(r"encodeURIComponent\(['\"]([^'\"]+)['\"]\)", page_text)
-    token = re.search(r"[&?]token=([\w-]+)", page_text)
-    if group is None or token is None:
+    if group is None:
         return None
-    return group.group(1), token.group(1)
+    return group.group(1)
 
 
 def _account_name(*page_texts):
@@ -174,37 +163,32 @@ async def login_lk(login: str, password: str) -> tuple[str, str]:
             response = await client.get(action, params=payload)
         response.raise_for_status()
 
-        token = client.cookies.get(COOKIE_NAME)
-        if not token:
+        session_cookie = client.cookies.get(COOKIE_NAME)
+        if not session_cookie:
             raise LKError("Личный кабинет не выдал сессионную cookie")
 
         schedule_page = await client.get(SCHEDULE_PAGE_URL)
         schedule_page.raise_for_status()
-        schedule_params = _page_schedule_params(schedule_page.text)
-        if schedule_params is not None:
-            return token, schedule_params[0]
-        account_page = await client.get(LOGIN_URL)
-        account_page.raise_for_status()
-        teacher_name = _account_name(
-            response.text, schedule_page.text, account_page.text
-        )
-        if teacher_name is not None:
+        schedule_group = _page_schedule_group(schedule_page.text)
+        fio = _account_name(response.text, schedule_page.text)
+        if fio is None:
+            account_page = await client.get(LOGIN_URL)
+            account_page.raise_for_status()
+            fio = _account_name(account_page.text)
+        if fio is None:
+            raise LKError("Не удалось определить ФИО аккаунта")
+        if schedule_group is not None:
+            identifier = schedule_group
+        else:
             try:
-                teacher_id = _teacher_id(schedule_page.text, teacher_name)
+                identifier = _teacher_id(schedule_page.text, fio)
             except LKError:
                 teachers_page = await client.get(TEACHERS_PAGE_URL)
                 teachers_page.raise_for_status()
-                teacher_id = _teacher_id(teachers_page.text, teacher_name)
-            return token, teacher_id
-        raise LKError("Не удалось определить группу или ФИО аккаунта")
-
-
-async def logout_lk(token: str) -> None:
-    async with httpx.AsyncClient(
-        cookies={COOKIE_NAME: token}, follow_redirects=True, timeout=30
-    ) as client:
+                identifier = _teacher_id(teachers_page.text, fio)
         response = await client.get(LOGIN_URL, params={"logout": ""})
         response.raise_for_status()
+        return identifier, fio
 
 
 def _parse_month(value: str) -> int | None:
@@ -268,67 +252,6 @@ def _lesson_type_and_subject(value: str) -> tuple[str, str]:
     if match is None:
         return value, ""
     return value[: match.start()].strip(), match.group(1).strip()
-
-
-def parse_schedule_html(html: str, start: date, end: date) -> list[Lesson]:
-    soup = BeautifulSoup(html, "html.parser")
-    lessons = []
-    for day in soup.select(".schedule-day"):
-        day_title = day.select_one(".schedule-day__title")
-        weekday = (
-            WEEKDAYS.get(day_title.get_text(" ", strip=True).lower())
-            if day_title
-            else None
-        )
-        if weekday is None:
-            continue
-        for pair_number, pair in enumerate(day.select(".pair"), start=1):
-            time_element = pair.select_one(".time")
-            start_time, end_time = _time_range(
-                time_element.get_text(" ", strip=True) if time_element else "",
-                pair_number,
-            )
-            for item in pair.select(".schedule-lesson"):
-                subject_element = item.select_one(".bold.small")
-                if subject_element is None:
-                    continue
-                subject, lesson_type = _lesson_type_and_subject(
-                    subject_element.get_text(" ", strip=True)
-                )
-                teacher_element = item.select_one(".teacher")
-                dates_element = item.select_one(".schedule-dates")
-                intervals = _date_intervals(
-                    dates_element.get_text(" ", strip=True) if dates_element else "",
-                    start,
-                    end,
-                )
-                rooms = [
-                    room.get_text(" ", strip=True)
-                    for room in item.select(".schedule-auditory")
-                    if room.get_text(" ", strip=True)
-                ]
-                link_element = item.select_one("a[href]")
-                for date_from, date_to in intervals:
-                    lessons.append(
-                        Lesson(
-                            subject=subject,
-                            pair=pair_number,
-                            start=start_time,
-                            end=end_time,
-                            teacher=(
-                                teacher_element.get_text(" ", strip=True)
-                                if teacher_element
-                                else ""
-                            ),
-                            rooms=rooms,
-                            type=lesson_type,
-                            weekday=weekday,
-                            date_from=date_from,
-                            date_to=date_to,
-                            link=link_element.get("href") if link_element else None,
-                        )
-                    )
-    return expand(lessons, start, end)
 
 
 def parse_teacher_schedule_html(html: str, start: date, end: date) -> list[Lesson]:
@@ -397,50 +320,19 @@ def parse_teacher_schedule_html(html: str, start: date, end: date) -> list[Lesso
     return expand(lessons, start, end)
 
 
-async def get_lk_schedule(
-    token: str, start: date, end: date, requested_group: str | None = None
+async def get_public_schedule(
+    identifier: str, start: date, end: date
 ) -> tuple[str, list[Lesson]]:
-    async with httpx.AsyncClient(
-        cookies={COOKIE_NAME: token}, follow_redirects=True, timeout=30
-    ) as client:
-        portal = await client.get(SCHEDULE_PAGE_URL)
-        portal.raise_for_status()
-        if _login_form(BeautifulSoup(portal.text, "html.parser")) is not None:
-            raise LKError("Токен личного кабинета недействителен. Подключите аккаунт заново")
-        schedule_params = _page_schedule_params(portal.text)
-        is_teacher = requested_group is not None and requested_group.isdecimal()
-        if is_teacher or schedule_params is None:
-            teacher_id = requested_group if is_teacher else None
-            if teacher_id is None:
-                account_page = await client.get(LOGIN_URL)
-                account_page.raise_for_status()
-                teacher_name = _account_name(portal.text, account_page.text)
-                if teacher_name is None:
-                    raise LKError(
-                        "Не удалось определить расписание в личном кабинете. Проверьте токен аккаунта"
-                    )
-                try:
-                    teacher_id = _teacher_id(portal.text, teacher_name)
-                except LKError:
-                    teachers_page = await client.get(TEACHERS_PAGE_URL)
-                    teachers_page.raise_for_status()
-                    teacher_id = _teacher_id(teachers_page.text, teacher_name)
-            schedule = await client.get(
+    identifier = identifier.strip()
+    if re.fullmatch(r"\d{3}-\d{3,4}", identifier):
+        return identifier, await get_schedule_period(identifier, start, end)
+    if identifier.isdecimal():
+        async with httpx.AsyncClient(follow_redirects=True, timeout=30) as client:
+            response = await client.get(
                 TEACHER_HTML_URL,
-                params={"id": teacher_id},
-                headers={"Referer": TEACHERS_PAGE_URL},
+                params={"id": identifier},
+                headers={"Referer": "https://ysturasp.ru/schedule/dmami/teachers"},
             )
-            schedule.raise_for_status()
-            return teacher_id, parse_teacher_schedule_html(schedule.text, start, end)
-        group, schedule_token = schedule_params
-
-    async with httpx.AsyncClient(follow_redirects=True, timeout=30) as schedule_client:
-        schedule = await schedule_client.get(
-            GROUP_HTML_URL,
-            params={"group": group, "token": schedule_token},
-            headers={"Referer": SCHEDULE_PAGE_URL},
-        )
-        schedule.raise_for_status()
-        if "schedule-day" not in schedule.text:
-            raise LKError("Не удалось получить расписание для личного кабинета")
-        return group, parse_schedule_html(schedule.text, start, end)
+            response.raise_for_status()
+        return identifier, parse_teacher_schedule_html(response.text, start, end)
+    raise LKError("Ожидался номер группы или числовой ID преподавателя")

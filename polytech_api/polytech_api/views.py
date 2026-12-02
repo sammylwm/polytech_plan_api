@@ -27,7 +27,8 @@ from dmr import APIError, Body, Controller, Query, ResponseSpec, modify, validat
 from dmr.negotiation import ContentType, conditional_type
 from dmr.parsers import JsonParser, MultiPartParser
 from dmr.plugins.pydantic import PydanticSerializer
-from parser.lk import LKError, get_lk_schedule, login_lk, logout_lk
+from parser.client import ScheduleError
+from parser.lk import LKError, get_public_schedule, login_lk
 
 from .schemas import (
     AttachmentItem,
@@ -52,7 +53,6 @@ from .schemas import (
     SessionTaskTextRequest,
     UserAuthRequest,
     UserAuthResponse,
-    UserExitResponse,
 )
 
 DeadlineCreateBody = Annotated[
@@ -115,37 +115,27 @@ class ScheduleController(Controller[PydanticSerializer]):
     @modify(
         status_code=HTTPStatus.OK,
         extra_responses=[
-            ResponseSpec(dict[str, str], status_code=HTTPStatus.UNAUTHORIZED),
-            ResponseSpec(dict[str, str], status_code=HTTPStatus.FORBIDDEN),
             ResponseSpec(dict[str, str], status_code=HTTPStatus.BAD_GATEWAY),
         ],
     )
     async def get(self, parsed_query: Query[ScheduleRequest]) -> ScheduleResponse:
-        authorization = self.request.headers.get("Authorization", "")
-        scheme, _, token = authorization.partition(" ")
-        if scheme.lower() != "bearer" or not token.strip():
-            raise APIError(
-                {"detail": "Передай токен личного кабинета в заголовке Bearer"},
-                status_code=HTTPStatus.UNAUTHORIZED,
-            )
         try:
-            group, lessons = await get_lk_schedule(
-                token.strip(), parsed_query.start, parsed_query.end, parsed_query.group
+            _, lessons = await get_public_schedule(
+                parsed_query.group, parsed_query.start, parsed_query.end
             )
         except LKError as exc:
             raise APIError(
-                {"detail": str(exc)}, status_code=HTTPStatus.UNAUTHORIZED
+                {"detail": str(exc)}, status_code=HTTPStatus.BAD_GATEWAY
+            ) from exc
+        except ScheduleError as exc:
+            raise APIError(
+                {"detail": str(exc)}, status_code=HTTPStatus.BAD_GATEWAY
             ) from exc
         except httpx.HTTPError as exc:
             raise APIError(
-                {"detail": "Не удалось получить данные личного кабинета"},
+                {"detail": "Не удалось получить расписание"},
                 status_code=HTTPStatus.BAD_GATEWAY,
             ) from exc
-        if parsed_query.group != group:
-            raise APIError(
-                {"detail": "Указанная группа не совпадает с группой личного кабинета"},
-                status_code=HTTPStatus.FORBIDDEN,
-            )
         deadlines = [
             deadline_item(self.request, deadline, parsed_query.group)
             async for deadline in deadlines_for_period(parsed_query)
@@ -163,7 +153,7 @@ class UserAuthController(Controller[PydanticSerializer]):
     )
     async def post(self, parsed_body: Body[UserAuthRequest]) -> UserAuthResponse:
         try:
-            token, group = await login_lk(parsed_body.login, parsed_body.password)
+            group, fio = await login_lk(parsed_body.login, parsed_body.password)
         except LKError as exc:
             logger.warning("Personal cabinet authentication failed: %s", exc)
             raise APIError(
@@ -175,33 +165,7 @@ class UserAuthController(Controller[PydanticSerializer]):
                 {"detail": "Личный кабинет временно недоступен"},
                 status_code=HTTPStatus.BAD_GATEWAY,
             ) from exc
-        return UserAuthResponse(token=token, group=group)
-
-
-class UserExitController(Controller[PydanticSerializer]):
-    @modify(
-        status_code=HTTPStatus.OK,
-        extra_responses=[
-            ResponseSpec(dict[str, str], status_code=HTTPStatus.UNAUTHORIZED),
-            ResponseSpec(dict[str, str], status_code=HTTPStatus.BAD_GATEWAY),
-        ],
-    )
-    async def post(self) -> UserExitResponse:
-        authorization = self.request.headers.get("Authorization", "")
-        scheme, _, token = authorization.partition(" ")
-        if scheme.lower() != "bearer" or not token.strip():
-            raise APIError(
-                {"detail": "Передай токен личного кабинета в заголовке Bearer"},
-                status_code=HTTPStatus.UNAUTHORIZED,
-            )
-        try:
-            await logout_lk(token.strip())
-        except httpx.HTTPError as exc:
-            raise APIError(
-                {"detail": "Не удалось завершить сессию личного кабинета"},
-                status_code=HTTPStatus.BAD_GATEWAY,
-            ) from exc
-        return UserExitResponse(detail="Сессия завершена. Удали токен на клиенте.")
+        return UserAuthResponse(group=group, fio=fio)
 
 
 @require_safe
