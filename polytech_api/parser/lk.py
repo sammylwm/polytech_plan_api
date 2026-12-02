@@ -405,6 +405,8 @@ async def get_lk_schedule(
     ) as client:
         portal = await client.get(SCHEDULE_PAGE_URL)
         portal.raise_for_status()
+        if _login_form(BeautifulSoup(portal.text, "html.parser")) is not None:
+            raise LKError("Токен личного кабинета недействителен. Подключите аккаунт заново")
         schedule_params = _page_schedule_params(portal.text)
         is_teacher = requested_group is not None and requested_group.isdecimal()
         if is_teacher or schedule_params is None:
@@ -415,7 +417,7 @@ async def get_lk_schedule(
                 teacher_name = _account_name(portal.text, account_page.text)
                 if teacher_name is None:
                     raise LKError(
-                        "Не удалось определить ФИО преподавателя в личном кабинете"
+                        "Не удалось определить расписание в личном кабинете. Проверьте токен аккаунта"
                     )
                 try:
                     teacher_id = _teacher_id(portal.text, teacher_name)
