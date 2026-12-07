@@ -1,12 +1,10 @@
+import logging
 from typing import Literal
 
 from pydantic import BaseModel
-from pydantic_settings import SettingsConfigDict
-from pydantic_settings.main import logging
 
 
 class LoggingConfig(BaseModel):
-    model_config = SettingsConfigDict(env_prefix="LOG_")
     level_name: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     @property
@@ -15,7 +13,7 @@ class LoggingConfig(BaseModel):
 
 
 class AppConfig(BaseModel):
-    model_config = SettingsConfigDict(env_prefix="APP_")
+    debug: bool = True
     host: str = "localhost"
     port: int = 8000
     environment: Literal["development", "testing", "production"] = "development"
