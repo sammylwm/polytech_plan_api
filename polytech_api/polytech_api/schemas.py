@@ -10,7 +10,6 @@ from pydantic import (
     Field,
     RootModel,
     StringConstraints,
-    WithJsonSchema,
     model_validator,
 )
 
@@ -24,6 +23,22 @@ def validate_date_format(value: object) -> str:
 
 
 IsoDate = Annotated[Date, BeforeValidator(validate_date_format)]
+NonBlankText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class AttachmentInput(BaseModel):
+    file_id: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1024)
+    ]
+    unique_id: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)
+    ]
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
+    ]
+    content_type: str = Field(default="application/octet-stream", max_length=128)
+    media_type: Literal["photo", "document"] = "document"
+    size: int = Field(ge=0, le=20 * 1024 * 1024)
 
 
 class ScheduleRequest(BaseModel):
@@ -46,13 +61,11 @@ class DeadlineCreateRequest(DeadlineRequest):
     date: IsoDate
     subject: str
     deadline: str
+    attachments: list[AttachmentInput] = Field(default_factory=list, max_length=5)
 
 
 class DeadlineDeleteRequest(BaseModel):
     id: int
-
-
-NonBlankText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class UserAuthRequest(BaseModel):
@@ -116,6 +129,7 @@ class DeadlineConfirmRequest(BaseModel):
     date: IsoDate
     subject: NonBlankText
     deadline: NonBlankText
+    attachments: list[AttachmentInput] = Field(default_factory=list, max_length=5)
 
 
 class DeadlinePreview(BaseModel):
@@ -125,27 +139,14 @@ class DeadlinePreview(BaseModel):
     deadline: str
 
 
-class MultipartAttachments(BaseModel):
-    attachments: list[
-        Annotated[str, WithJsonSchema({"type": "string", "format": "binary"})]
-    ] = Field(
-        default_factory=list,
-        description="До пяти вложений по 20 МиБ. Добавьте отдельный элемент для каждого файла.",
-    )
-
-
-class DeadlineCreateForm(DeadlineCreateRequest, MultipartAttachments):
-    pass
-
-
-class DeadlineConfirmForm(DeadlineConfirmRequest, MultipartAttachments):
-    pass
-
-
 class AttachmentItem(BaseModel):
+    file_id: str = ""
+    unique_id: str = ""
     name: str
+    content_type: str = "application/octet-stream"
+    media_type: Literal["photo", "document"] = "document"
     size: int
-    url: str
+    url: str | None = None
 
 
 class DeadlineItem(BaseModel):

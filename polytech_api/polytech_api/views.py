@@ -3,7 +3,6 @@ from datetime import datetime
 from http import HTTPStatus
 from itertools import groupby
 from operator import attrgetter
-from typing import Annotated
 from uuid import UUID
 
 import httpx
@@ -13,7 +12,7 @@ from deadlines.ai import (
     parse_homework,
     parse_session_tasks,
 )
-from deadlines.attachments import attachment_transaction, attachment_uploads
+from deadlines.attachments import save_attachments, validate_attachments
 from deadlines.models import Deadline, DeadlineAttachment, Group, SessionTask
 from deadlines.services import confirm_deadline
 from django.conf import settings
@@ -24,18 +23,15 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 from dmr import APIError, Body, Controller, Query, ResponseSpec, modify, validate
-from dmr.negotiation import ContentType, conditional_type
-from dmr.parsers import JsonParser, MultiPartParser
+from dmr.parsers import JsonParser
 from dmr.plugins.pydantic import PydanticSerializer
 from parser.client import ScheduleError
 from parser.lk import LKError, get_public_schedule, login_lk
 
 from .schemas import (
     AttachmentItem,
-    DeadlineConfirmForm,
     DeadlineConfirmRequest,
     DeadlineConfirmResponse,
-    DeadlineCreateForm,
     DeadlineCreateRequest,
     DeadlineDeleteRequest,
     DeadlineItem,
@@ -55,24 +51,9 @@ from .schemas import (
     UserAuthResponse,
 )
 
-DeadlineCreateBody = Annotated[
-    DeadlineCreateRequest,
-    conditional_type(
-        {
-            ContentType.json: DeadlineCreateRequest,
-            ContentType.multipart_form_data: DeadlineCreateForm,
-        }
-    ),
-]
-DeadlineConfirmBody = Annotated[
-    DeadlineConfirmRequest,
-    conditional_type(
-        {
-            ContentType.json: DeadlineConfirmRequest,
-            ContentType.multipart_form_data: DeadlineConfirmForm,
-        }
-    ),
-]
+DeadlineCreateBody = DeadlineCreateRequest
+DeadlineConfirmBody = DeadlineConfirmRequest
+
 
 logger = logging.getLogger(__name__)
 
@@ -91,14 +72,24 @@ def deadlines_for_period(query: ScheduleRequest) -> QuerySet[Deadline]:
 def deadline_item(request: HttpRequest, deadline: Deadline, group: str) -> DeadlineItem:
     attachments = []
     for attachment in deadline.attachments.all():
-        path = reverse("deadline-attachment", args=[attachment.pk])
-        url = (
-            f"{settings.PUBLIC_API_URL}{path}"
-            if settings.PUBLIC_API_URL
-            else request.build_absolute_uri(path)
-        )
+        url = None
+        if attachment.legacy_file.name:
+            path = reverse("deadline-attachment", args=[attachment.pk])
+            url = (
+                f"{settings.PUBLIC_API_URL}{path}"
+                if settings.PUBLIC_API_URL
+                else request.build_absolute_uri(path)
+            )
         attachments.append(
-            AttachmentItem(name=attachment.name, size=attachment.size, url=url)
+            AttachmentItem(
+                file_id=attachment.telegram_file_id,
+                unique_id=attachment.unique_id,
+                name=attachment.name,
+                content_type=attachment.content_type,
+                media_type=attachment.media_type,
+                size=attachment.size,
+                url=url,
+            )
         )
 
     return DeadlineItem(
@@ -172,7 +163,7 @@ class UserAuthController(Controller[PydanticSerializer]):
 def download_attachment(request: HttpRequest, attachment_id: UUID) -> FileResponse:
     attachment = get_object_or_404(DeadlineAttachment, pk=attachment_id)
     try:
-        file = attachment.file.open("rb")
+        file = attachment.legacy_file.open("rb")
     except FileNotFoundError as exc:
         raise Http404("Файл не найден") from exc
     response = FileResponse(file, as_attachment=True, filename=attachment.name)
@@ -181,7 +172,7 @@ def download_attachment(request: HttpRequest, attachment_id: UUID) -> FileRespon
 
 
 class DeadlineContoller(Controller[PydanticSerializer]):
-    parsers = (JsonParser(), MultiPartParser())
+    parsers = (JsonParser(),)
 
     def get(self, parsed_query: Query[DeadlineRequest]) -> DeadlineResponse:
         return DeadlineResponse(
@@ -202,8 +193,8 @@ class DeadlineContoller(Controller[PydanticSerializer]):
         ],
     )
     def post(self, parsed_body: Body[DeadlineCreateBody]) -> DeadlineItem:
-        uploads = attachment_uploads(self.request)
-        with attachment_transaction(uploads) as save_attachments:
+        attachments = validate_attachments(parsed_body.attachments)
+        with transaction.atomic():
             group, _ = Group.objects.select_for_update().get_or_create(
                 name=parsed_body.group
             )
@@ -218,7 +209,7 @@ class DeadlineContoller(Controller[PydanticSerializer]):
                     {"detail": "Такая запись уже существует"},
                     status_code=HTTPStatus.CONFLICT,
                 )
-            save_attachments(deadline)
+            save_attachments(deadline, attachments)
             return deadline_item(self.request, deadline, group.name)
 
     @validate(
@@ -390,7 +381,7 @@ class DeadlineParseController(Controller[PydanticSerializer]):
 
 
 class DeadlineConfirmController(Controller[PydanticSerializer]):
-    parsers = (JsonParser(), MultiPartParser())
+    parsers = (JsonParser(),)
 
     @modify(
         status_code=HTTPStatus.OK,
@@ -407,23 +398,23 @@ class DeadlineConfirmController(Controller[PydanticSerializer]):
         self,
         parsed_body: Body[DeadlineConfirmBody],
     ) -> DeadlineConfirmResponse:
-        uploads = attachment_uploads(self.request)
+        attachments = validate_attachments(parsed_body.attachments)
         try:
-            with attachment_transaction(uploads) as save_attachments:
+            with transaction.atomic():
                 status, deadline = confirm_deadline(
                     parsed_body.group,
                     parsed_body.date,
                     parsed_body.subject,
                     parsed_body.deadline,
                 )
-                if uploads and status != "created":
+                if attachments and status != "created":
                     raise APIError(
                         {
                             "detail": "Дедлайн уже существует. Вложения принимаются при создании."
                         },
                         status_code=HTTPStatus.CONFLICT,
                     )
-                save_attachments(deadline)
+                save_attachments(deadline, attachments)
                 return DeadlineConfirmResponse(
                     status=status,
                     deadline=deadline_item(self.request, deadline, parsed_body.group),

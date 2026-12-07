@@ -41,13 +41,17 @@ class DeadlineAttachment(models.Model):
         on_delete=models.CASCADE,
         related_name="attachments",
     )
-    file = models.FileField(upload_to="deadline-attachments/")
+    legacy_file = models.FileField(upload_to="deadline-attachments/", blank=True)
+    telegram_file_id = models.CharField(max_length=1024, blank=True)
+    unique_id = models.CharField(max_length=256, blank=True)
+    content_type = models.CharField(max_length=128, default="application/octet-stream")
+    media_type = models.CharField(max_length=16, default="document")
     name = models.CharField(max_length=255)
     size = models.PositiveBigIntegerField()
 
 
 @receiver(post_delete, sender=DeadlineAttachment)
 def delete_attachment_file(sender, instance, using, **kwargs):
-    storage, name = instance.file.storage, instance.file.name
+    storage, name = instance.legacy_file.storage, instance.legacy_file.name
     if name:
         transaction.on_commit(lambda: storage.delete(name), using=using, robust=True)
