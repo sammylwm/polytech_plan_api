@@ -50,7 +50,7 @@ async def main():
     async with httpx.AsyncClient(
         headers=HEADERS, follow_redirects=True, timeout=15.0
     ) as client:
-        await login(client, "f.e.lednev", "Stud100908146080!")
+        await login(client, "v.s.nikolskij", "RqbfKjs1U9!")
 
         surname, group = await fetch_section(client, "")
         print(f"Фамилия: {surname}")
