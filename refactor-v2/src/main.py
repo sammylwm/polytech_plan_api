@@ -5,12 +5,7 @@ from auth.view import router
 from settings.config import settings
 
 app = FastAPI(debug=settings.app.debug)
-app.include_router(router)
-
-
-@app.get("/hello")
-def hello():
-    return {"message": "hello"}
+app.include_router(router, prefix="/auth")
 
 
 if __name__ == "__main__":
