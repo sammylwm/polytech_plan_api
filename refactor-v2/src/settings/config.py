@@ -5,11 +5,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from settings.app import AppConfig
 
-env_path = Path(__file__).parent / ".env"
+CURRENT_DIR = Path(__file__).resolve().parent
+ENVS_DIR = CURRENT_DIR / "envs"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=str(env_path))
+    model_config = SettingsConfigDict(env_file=ENVS_DIR / ".env")
     app: AppConfig = AppConfig()
     core: CoreConfig = CoreConfig()
 
