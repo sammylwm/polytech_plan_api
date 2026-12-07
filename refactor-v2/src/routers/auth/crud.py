@@ -1,10 +1,9 @@
 import httpx
 from bs4 import BeautifulSoup
 
-from auth.error import FIO_NOT_FOUND, GROUP_NOT_FOUND, INVALID_CREDENTIALS
-from auth.schemas import AuthResponse
-
+from .error import FIO_NOT_FOUND, GROUP_NOT_FOUND, INVALID_CREDENTIALS
 from .options import options
+from .schemas import AuthResponse
 
 BASE_URL = "https://old-e.mospolytech.ru/index.php"
 

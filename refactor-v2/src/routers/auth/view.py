@@ -1,13 +1,14 @@
 from fastapi import APIRouter
 
-from auth import crud
-from auth.error import (
+from lib.error import build_responses
+
+from . import crud
+from .error import (
     FIO_NOT_FOUND,
     GROUP_NOT_FOUND,
     INVALID_CREDENTIALS,
-    build_responses,
 )
-from auth.schemas import AuthInLk, AuthResponse
+from .schemas import AuthInLk, AuthResponse
 
 router = APIRouter(tags=["Auth"])
 

@@ -1,11 +1,11 @@
 import uvicorn
 from fastapi import FastAPI
 
-from auth.view import router
+from routers import router
 from settings.config import settings
 
 app = FastAPI(debug=settings.app.debug)
-app.include_router(router, prefix="/auth")
+app.include_router(router, prefix="/api")
 
 
 if __name__ == "__main__":
