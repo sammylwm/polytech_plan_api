@@ -52,12 +52,12 @@ async def fetch_section(client: httpx.AsyncClient, page_param: str) -> tuple[str
 
 
 async def main():
-    # follow_redirects=True обязателен, так как при входе сервер делает редирект
     async with httpx.AsyncClient(
         headers=HEADERS, follow_redirects=True, timeout=15.0
     ) as client:
-        # await login(client, "v.s.nikolskij", "RqbfKjs1U9!")
-        await login(client, "f.e.lednev", "Stud100908146080!")
+        login: str = "l"
+        password: str = "p"
+        await login(client, login, password)
 
         surname, group = await fetch_section(client, "")
         print(f"Фамилия: {surname}")
