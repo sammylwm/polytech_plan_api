@@ -1,9 +1,11 @@
 import uvicorn
 from fastapi import FastAPI
 
+from auth.view import router
 from settings.config import settings
 
 app = FastAPI(debug=settings.app.debug)
+app.include_router(router)
 
 
 @app.get("/hello")
