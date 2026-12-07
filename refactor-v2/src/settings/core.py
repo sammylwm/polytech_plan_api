@@ -1,0 +1,29 @@
+from pydantic import BaseModel, SecretStr
+from sqlalchemy import URL
+
+
+class DatabaseConfig(BaseModel):
+    host: str = "localhost"
+    port: int = 5432
+    user: str = "user"
+    password: SecretStr = SecretStr("")
+    database: str = "database"
+
+    @property
+    def url(self) -> URL:
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.user,
+            password=self.password.get_secret_value(),
+            host=self.host,
+            database=self.database,
+        )
+
+
+class AIConfig(BaseModel):
+    token: str = "token"
+
+
+class CoreConfig(BaseModel):
+    database: DatabaseConfig = DatabaseConfig()
+    ai: AIConfig = AIConfig()
