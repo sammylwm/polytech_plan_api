@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 import httpx
 from bs4 import BeautifulSoup
@@ -33,16 +34,21 @@ async def fetch_section(client: httpx.AsyncClient, page_param: str) -> tuple[str
     resp.raise_for_status()
 
     soup = BeautifulSoup(resp.text, "html.parser")
-    with open("page.html", "w", encoding="utf-8") as file:
-        file.write(soup.prettify())
     full_name = soup.find("h4", style="font-size:20px;")
     if full_name is None:
         raise ValueError("Фамилия не найдена в ответе сайта")
-    surname = full_name.get_text(" ", strip=True)
     group_link = soup.find("a", href="?p=group", title="Посмотреть одногруппников")
     if group_link is None:
-        raise ValueError("Номер группы не найден в ответе сайта")
-    return surname, group_link.get_text(strip=True)
+        with open("options.json") as file:
+            options = json.load(file)
+        value = options.get(full_name.get_text())
+        if value is None:
+            raise ValueError("Номер группы не найден в ответе сайта")
+        group_link = value
+    else:
+        group_link = group_link.get_text(strip=True)
+
+    return full_name.get_text(), group_link
 
 
 async def main():
@@ -50,7 +56,8 @@ async def main():
     async with httpx.AsyncClient(
         headers=HEADERS, follow_redirects=True, timeout=15.0
     ) as client:
-        await login(client, "v.s.nikolskij", "RqbfKjs1U9!")
+        # await login(client, "v.s.nikolskij", "RqbfKjs1U9!")
+        await login(client, "f.e.lednev", "Stud100908146080!")
 
         surname, group = await fetch_section(client, "")
         print(f"Фамилия: {surname}")
