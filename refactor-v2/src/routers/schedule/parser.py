@@ -40,6 +40,26 @@ PAIR_TIMES: dict[int, dict[int, tuple[str, str]]] = {
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SPACES_RE = re.compile(r"\s+")
 DATE_FORMATS = ("%Y-%m-%d", "%d.%m.%Y")
+YEARS_RE = re.compile(r"(\d{4})\s*-\s*(\d{4})")
+TIME_RE = re.compile(r"(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})")
+TYPE_RE = re.compile(r"^(.*?)\s*\(([^()]*)\)$")
+SHORT_DATE_RE = re.compile(r"(\d{1,2})\s+([А-Яа-яЁё]+)")
+MONTHS = {
+    "янв": 1,
+    "фев": 2,
+    "мар": 3,
+    "апр": 4,
+    "май": 5,
+    "мая": 5,
+    "июн": 6,
+    "июл": 7,
+    "авг": 8,
+    "сен": 9,
+    "окт": 10,
+    "ноя": 11,
+    "дек": 12,
+}
+AUTUMN_START = 8
 LESSON_ERRORS = (
     AttributeError,
     TypeError,
@@ -66,6 +86,28 @@ def parse_grid(data: dict[str, Any]) -> list[Lesson]:
                     lesson = _lesson(item, pair, pair_time, lesson_date, weekday)
                     if lesson is not None:
                         lessons.append(lesson)
+    except LESSON_ERRORS as exc:
+        raise INVALID_SCHEDULE from exc
+    return lessons
+
+
+def parse_teacher(html: str) -> list[Lesson]:
+    soup = BeautifulSoup(html, "html.parser")
+    table = soup.select_one("table.grid")
+    if table is None:
+        raise INVALID_SCHEDULE
+    first_year = _first_year(table)
+    times = _teacher_times(table)
+    lessons: list[Lesson] = []
+    try:
+        for cell in table.select("td.grid__lessons"):
+            weekday = int(cell["data-day-id"])
+            pair = int(cell["data-time-id"])
+            pair_time = times.get(pair) or _pair_time(pair, 0)
+            for block in cell.select("div.lesson"):
+                lesson = _teacher_lesson(block, pair, pair_time, weekday, first_year)
+                if lesson is not None:
+                    lessons.append(lesson)
     except LESSON_ERRORS as exc:
         raise INVALID_SCHEDULE from exc
     return lessons
@@ -155,6 +197,84 @@ def _lesson(
         date_lesson=lesson_date,
         link=item.get("e_link") or None,
     )
+
+
+def _first_year(table: Any) -> int:
+    match = YEARS_RE.search(table.get_text(" "))
+    if match:
+        return int(match.group(1))
+    today = date.today()
+    return today.year if today.month >= AUTUMN_START else today.year - 1
+
+
+def _teacher_times(table: Any) -> dict[int, PairTime]:
+    times: dict[int, PairTime] = {}
+    for row in table.select("tr.grid__row"):
+        head = row.select_one("th.grid__time")
+        cell = row.select_one("td.grid__lessons")
+        if head is None or cell is None:
+            continue
+        match = TIME_RE.search(head.get_text())
+        if match is None:
+            continue
+        times[int(cell["data-time-id"])] = PairTime(
+            start=_clock(match.group(1)), end=_clock(match.group(2))
+        )
+    return times
+
+
+def _clock(value: str) -> time:
+    hours, minutes = value.split(":")
+    return time(int(hours), int(minutes))
+
+
+def _teacher_lesson(
+    block: Any, pair: int, pair_time: PairTime, weekday: int, first_year: int
+) -> Lesson | None:
+    title = _node_text(block.select_one(".lesson__subject"))
+    if not title:
+        return None
+    subject, lesson_type = _split_type(title)
+    dates = [
+        _short_date(day, month, first_year)
+        for day, month in SHORT_DATE_RE.findall(
+            _node_text(block.select_one(".lesson__date"))
+        )
+    ]
+    group = _node_text(block.select_one(".lesson__group"))
+    rooms = [_node_text(room) for room in block.select(".lesson__auditory")]
+    one_day = len(dates) == 1
+    return Lesson(
+        subject=subject,
+        pair=pair,
+        pair_time=pair_time,
+        groups=[group] if group else [],
+        rooms=[room for room in rooms if room],
+        type=lesson_type,
+        weekday=None if one_day else weekday,
+        date_from=dates[0] if len(dates) == 2 else None,
+        date_to=dates[1] if len(dates) == 2 else None,
+        date_lesson=dates[0] if one_day else None,
+    )
+
+
+def _split_type(title: str) -> tuple[str, str]:
+    match = TYPE_RE.match(title)
+    if match is None or not match.group(1):
+        return title, ""
+    return match.group(1), match.group(2).strip()
+
+
+def _short_date(day: str, month: str, first_year: int) -> date:
+    number = MONTHS[month[:3].lower()]
+    year = first_year if number >= AUTUMN_START else first_year + 1
+    return date(year, number, int(day))
+
+
+def _node_text(node: Any) -> str:
+    if node is None:
+        return ""
+    return SPACES_RE.sub(" ", node.get_text(" ")).strip()
 
 
 def _rooms(item: dict[str, Any]) -> list[str]:

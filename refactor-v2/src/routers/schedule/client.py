@@ -7,10 +7,12 @@ from .status import (
     GROUP_NOT_FOUND,
     INVALID_SCHEDULE,
     SCHEDULE_NOT_READY,
+    TEACHER_NOT_FOUND,
     UPSTREAM_UNAVAILABLE,
 )
 
 BASE_URL = "https://rasp.dmami.ru"
+TEACHER_URL = "https://kaf.dmami.ru/lessons/teacher-html"
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -37,14 +39,29 @@ async def fetch_group(group: str, session: bool = False) -> dict[str, Any]:
         timeout=25.0,
         follow_redirects=True,
     ) as client:
-        response = await _request(client, params)
+        response = await _request(client, "/site/group", params)
     return _payload(response)
 
 
-async def _request(client: httpx.AsyncClient, params: dict[str, Any]) -> httpx.Response:
+async def fetch_teacher(teacher_id: str) -> str:
+    async with httpx.AsyncClient(
+        headers={"User-Agent": HEADERS["User-Agent"]},
+        timeout=25.0,
+        follow_redirects=True,
+    ) as client:
+        response = await _request(client, TEACHER_URL, {"id": teacher_id})
+    html = response.text
+    if "grid__lessons" not in html:
+        raise TEACHER_NOT_FOUND
+    return html
+
+
+async def _request(
+    client: httpx.AsyncClient, url: str, params: dict[str, Any]
+) -> httpx.Response:
     for attempt in range(ATTEMPTS):
         try:
-            response = await client.get("/site/group", params=params)
+            response = await client.get(url, params=params)
         except TRANSPORT_ERRORS:
             if attempt + 1 == ATTEMPTS:
                 raise UPSTREAM_UNAVAILABLE

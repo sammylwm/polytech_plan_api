@@ -1,7 +1,8 @@
 import httpx
 from bs4 import BeautifulSoup
 
-from .options import options
+from lib.options import options
+
 from .schemas import AuthResponse
 from .status import FIO_NOT_FOUND, GROUP_NOT_FOUND, INVALID_CREDENTIALS
 

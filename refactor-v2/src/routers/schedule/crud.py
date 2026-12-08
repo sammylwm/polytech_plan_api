@@ -2,8 +2,8 @@ from datetime import date
 
 from routers.schedule.schemas import Lesson, ScheduleResponse
 
-from .client import fetch_group
-from .parser import expand, parse_grid
+from .client import fetch_group, fetch_teacher
+from .parser import expand, parse_grid, parse_teacher
 
 
 async def get_schedule_student(group: str, start: date, end: date) -> ScheduleResponse:
@@ -14,8 +14,11 @@ async def get_schedule_session(group: str, start: date, end: date) -> ScheduleRe
     return await _schedule(group, start, end, session=True)
 
 
-async def get_schedule_teacher(group: str, start: date, end: date) -> ScheduleResponse:
-    pass
+async def get_schedule_teacher(
+    teacher_id: str, start: date, end: date
+) -> ScheduleResponse:
+    lessons = parse_teacher(await fetch_teacher(teacher_id))
+    return ScheduleResponse(lessons=expand(lessons, start, end))
 
 
 async def get_lessons(

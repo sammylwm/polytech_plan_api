@@ -17,6 +17,11 @@ GROUP_NOT_FOUND = AppHTTPException(
     detail="Группа не найдена",
 )
 
+TEACHER_NOT_FOUND = AppHTTPException(
+    status_code=status.HTTP_404_NOT_FOUND,
+    detail="Преподаватель не найден",
+)
+
 SCHEDULE_NOT_READY = AppHTTPException(
     status_code=status.HTTP_404_NOT_FOUND,
     detail="Расписание для группы ещё не опубликовано",

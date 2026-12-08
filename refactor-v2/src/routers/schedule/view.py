@@ -21,6 +21,7 @@ GROUP_ID = re.compile(r"[0-9]+")
         END_AFTER_START,
         LESSON_REQUIRES_DATE,
         GROUP_NOT_FOUND,
+        TEACHER_NOT_FOUND,
         SCHEDULE_NOT_READY,
         UPSTREAM_UNAVAILABLE,
         INVALID_SCHEDULE,
