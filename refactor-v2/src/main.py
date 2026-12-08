@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from admin import setup_admin
 from core.models import db_helper
 from routers import router
+from routers.auth.page import router as login_page_router
 from settings.config import settings
 
 
@@ -19,6 +20,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(debug=settings.app.debug, lifespan=lifespan)
 app.include_router(router, prefix="/api")
+app.include_router(login_page_router)
 
 if settings.app.debug:
     setup_admin(app)

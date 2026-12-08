@@ -28,6 +28,16 @@ class AIConfig(BaseModel):
     timeout: float = 30.0
 
 
+class AuthConfig(BaseModel):
+    bot_token: SecretStr = SecretStr("")
+    bot_secret: SecretStr = SecretStr("")
+    public_url: str = "http://localhost:8000"
+    session_ttl: int = 600
+    max_attempts: int = 5
+    init_data_ttl: int = 86400
+
+
 class CoreConfig(BaseModel):
     database: DatabaseConfig = DatabaseConfig()
     ai: AIConfig = AIConfig()
+    auth: AuthConfig = AuthConfig()

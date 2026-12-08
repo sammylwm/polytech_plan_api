@@ -1,6 +1,7 @@
 __all__ = (
     "Base",
     "Deadline",
+    "LoginSession",
     "OwnerSubjects",
     "ScheduleKind",
     "WeekSchedule",
@@ -10,4 +11,5 @@ __all__ = (
 from .base import Base
 from .db_helper import db_helper
 from .deadline import Deadline
+from .login import LoginSession
 from .schedule import OwnerSubjects, ScheduleKind, WeekSchedule
