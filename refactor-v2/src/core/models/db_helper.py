@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 
+from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -13,7 +14,7 @@ from settings.config import settings
 class DatabaseHelper:
     def __init__(
         self,
-        url: str,
+        url: URL | str,
         echo: bool = False,
         echo_pool: bool = False,
         pool_size: int = 50,
@@ -42,5 +43,5 @@ class DatabaseHelper:
 
 
 db_helper = DatabaseHelper(
-    url=str(settings.core.database.url),
+    url=settings.core.database.url,
 )

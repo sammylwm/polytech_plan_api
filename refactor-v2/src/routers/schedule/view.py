@@ -1,8 +1,10 @@
 import re
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.models import db_helper
 from lib.error import build_responses
 from routers.schedule.schemas import ScheduleRequest, ScheduleResponse
 
@@ -29,13 +31,16 @@ GROUP_ID = re.compile(r"[0-9]+")
 )
 async def get_schedule(
     filters: Annotated[ScheduleRequest, Query()],
+    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
 ) -> ScheduleResponse:
     if GROUP_ID.fullmatch(filters.group):
         return await crud.get_schedule_teacher(
-            filters.group, filters.start, filters.end
+            db, filters.group, filters.start, filters.end
         )
     if filters.session:
         return await crud.get_schedule_session(
-            filters.group, filters.start, filters.end
+            db, filters.group, filters.start, filters.end
         )
-    return await crud.get_schedule_student(filters.group, filters.start, filters.end)
+    return await crud.get_schedule_student(
+        db, filters.group, filters.start, filters.end
+    )

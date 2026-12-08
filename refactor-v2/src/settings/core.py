@@ -16,6 +16,7 @@ class DatabaseConfig(BaseModel):
             username=self.user,
             password=self.password.get_secret_value(),
             host=self.host,
+            port=self.port,
             database=self.database,
         )
 

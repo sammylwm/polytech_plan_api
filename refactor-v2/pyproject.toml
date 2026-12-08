@@ -15,6 +15,7 @@ dependencies = [
     "httpx>=0.29.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "sqladmin>=0.33.0",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn>=0.56.0",
 ]
