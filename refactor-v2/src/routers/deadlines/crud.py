@@ -5,13 +5,15 @@ from zoneinfo import ZoneInfo
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.models import Deadline
 from routers.schedule.crud import get_schedule, get_subjects, is_teacher
 
 from .ai import complete_json
 from .promt import PARSE_PROMPT
-from .schemas import AIDeadline, DeadlineParsed
+from .schemas import AIDeadline, DeadlineCreate, DeadlineParsed, DeadlineRead
 from .status import (
     DATE_OR_TASK_REQUIRED,
+    DEADLINE_NOT_FOUND,
     INVALID_AI_RESPONSE,
     SUBJECT_NOT_FOUND,
     SUBJECT_REQUIRED,
@@ -61,6 +63,34 @@ async def parse_deadline(db: AsyncSession, group: str, text: str) -> DeadlinePar
     return DeadlineParsed(
         subject=subjects[parsed.subject], date=parsed.date, homework=homework
     )
+
+
+async def create_deadline(db: AsyncSession, body: DeadlineCreate) -> DeadlineRead:
+    if body.subject not in await get_subjects(db, body.group):
+        raise SUBJECT_NOT_FOUND
+    deadline = Deadline(
+        group=body.group,
+        date=body.date,
+        subject=body.subject,
+        description=body.homework.strip(),
+    )
+    db.add(deadline)
+    await db.commit()
+    return DeadlineRead(
+        id=deadline.id,
+        group=deadline.group,
+        subject=deadline.subject,
+        date=deadline.date,
+        homework=deadline.description,
+    )
+
+
+async def delete_deadline(db: AsyncSession, deadline_id: int) -> None:
+    deadline = await db.get(Deadline, deadline_id)
+    if deadline is None:
+        raise DEADLINE_NOT_FOUND
+    await db.delete(deadline)
+    await db.commit()
 
 
 async def _nearest_lessons(db: AsyncSession, group: str, today: date) -> dict[str, str]:

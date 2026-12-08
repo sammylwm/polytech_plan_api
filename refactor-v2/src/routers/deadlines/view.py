@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.models import db_helper
@@ -14,11 +14,12 @@ from routers.schedule.status import (
 )
 
 from . import crud
-from .schemas import DeadlineParse, DeadlineParsed
+from .schemas import DeadlineCreate, DeadlineParse, DeadlineParsed, DeadlineRead
 from .status import (
     AI_NOT_CONFIGURED,
     AI_UNAVAILABLE,
     DATE_OR_TASK_REQUIRED,
+    DEADLINE_NOT_FOUND,
     INVALID_AI_RESPONSE,
     SUBJECT_NOT_FOUND,
     SUBJECT_REQUIRED,
@@ -48,3 +49,34 @@ async def deadline_parse(
     db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
 ) -> DeadlineParsed:
     return await crud.parse_deadline(db, body.group, body.text)
+
+
+@router.post(
+    "/",
+    status_code=status.HTTP_201_CREATED,
+    responses=build_responses(
+        SUBJECT_NOT_FOUND,
+        GROUP_NOT_FOUND,
+        TEACHER_NOT_FOUND,
+        SCHEDULE_NOT_READY,
+        UPSTREAM_UNAVAILABLE,
+        INVALID_SCHEDULE,
+    ),
+)
+async def deadline_create(
+    body: DeadlineCreate,
+    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+) -> DeadlineRead:
+    return await crud.create_deadline(db, body)
+
+
+@router.delete(
+    "/{deadline_id}/",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=build_responses(DEADLINE_NOT_FOUND),
+)
+async def deadline_delete(
+    deadline_id: int,
+    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+) -> None:
+    await crud.delete_deadline(db, deadline_id)

@@ -16,6 +16,17 @@ class DeadlineParsed(BaseModel):
     homework: str
 
 
+class DeadlineCreate(DeadlineParsed):
+    group: str = Field(pattern=GROUP_PATTERN)
+    subject: str = Field(min_length=1, max_length=255)
+    homework: str = Field(min_length=1, max_length=2000)
+
+
+class DeadlineRead(DeadlineParsed):
+    id: int
+    group: str
+
+
 class AIDeadline(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
