@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.models import db_helper
@@ -14,18 +14,33 @@ from routers.schedule.status import (
 )
 
 from . import crud
-from .schemas import DeadlineCreate, DeadlineParse, DeadlineParsed, DeadlineRead
+from .schemas import (
+    DeadlineCreate,
+    DeadlineParse,
+    DeadlineParsed,
+    DeadlineRead,
+    DeadlineRequest,
+)
 from .status import (
     AI_NOT_CONFIGURED,
     AI_UNAVAILABLE,
     DATE_OR_TASK_REQUIRED,
     DEADLINE_NOT_FOUND,
+    END_AFTER_START,
     INVALID_AI_RESPONSE,
     SUBJECT_NOT_FOUND,
     SUBJECT_REQUIRED,
 )
 
 router = APIRouter(tags=["Deadline"])
+
+
+@router.get("/", responses=build_responses(END_AFTER_START))
+async def deadline_list(
+    filters: Annotated[DeadlineRequest, Query()],
+    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+) -> list[DeadlineRead]:
+    return await crud.list_deadlines(db, filters.group, filters.start, filters.end)
 
 
 @router.post(

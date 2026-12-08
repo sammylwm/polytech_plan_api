@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.models import Deadline
@@ -73,15 +74,32 @@ async def create_deadline(db: AsyncSession, body: DeadlineCreate) -> DeadlineRea
         date=body.date,
         subject=body.subject,
         description=body.homework.strip(),
+        attachments=list(dict.fromkeys(body.attachments)),
     )
     db.add(deadline)
     await db.commit()
+    return _read(deadline)
+
+
+async def list_deadlines(
+    db: AsyncSession, group: str, start: date, end: date
+) -> list[DeadlineRead]:
+    rows = await db.scalars(
+        select(Deadline)
+        .where(Deadline.group == group, Deadline.date.between(start, end))
+        .order_by(Deadline.date, Deadline.subject, Deadline.id)
+    )
+    return [_read(deadline) for deadline in rows]
+
+
+def _read(deadline: Deadline) -> DeadlineRead:
     return DeadlineRead(
         id=deadline.id,
         group=deadline.group,
         subject=deadline.subject,
         date=deadline.date,
         homework=deadline.description,
+        attachments=deadline.attachments or [],
     )
 
 
