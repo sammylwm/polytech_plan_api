@@ -1,0 +1,55 @@
+from datetime import date
+
+from pydantic import BaseModel, Field, computed_field, model_validator
+
+from .status import END_AFTER_START, LESSON_REQUIRES_DATE
+
+
+class ScheduleRequest(BaseModel):
+    group: str = Field(pattern=r"^(?:[0-9]{3}-[0-9]{3,}|[0-9]+)$")
+    start: date = Field(default_factory=date.today)
+    end: date = Field(default_factory=date.today)
+
+    @model_validator(mode="after")
+    def check_dates(self) -> "ScheduleRequest":
+        if self.end < self.start:
+            raise END_AFTER_START
+        return self
+
+
+class PairTime(BaseModel):
+    start: str
+    end: str
+
+
+class Lesson(BaseModel):
+    subject: str
+    pair: int = Field(ge=1, le=7)
+    start: str
+    end: str
+    teacher: str = ""
+    groups: list[str] = Field(default_factory=list)
+    rooms: list[str] = Field(default_factory=list)
+    type: str = ""
+    weekday: int | None = Field(default=None, ge=1, le=7)
+    date_from: date | None = None
+    date_to: date | None = None
+    date_lesson: date | None = None
+    link: str | None = None
+
+    @computed_field
+    @property
+    def pair_time(self) -> PairTime:
+        return PairTime(start=self.start, end=self.end)
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> "Lesson":
+        if self.date_lesson is None and self.weekday is None:
+            raise LESSON_REQUIRES_DATE
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise END_AFTER_START
+        return self
+
+
+class ScheduleResponse(BaseModel):
+    lessons: list[Lesson]
