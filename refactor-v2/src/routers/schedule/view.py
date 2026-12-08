@@ -1,4 +1,3 @@
-import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -12,9 +11,6 @@ from . import crud
 from .status import *
 
 router = APIRouter(tags=["Schedule"])
-
-GROUP_NUMBER = re.compile(r"[0-9]{3}-[0-9]{3,}")
-GROUP_ID = re.compile(r"[0-9]+")
 
 
 @router.get(
@@ -33,14 +29,6 @@ async def get_schedule(
     filters: Annotated[ScheduleRequest, Query()],
     db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
 ) -> ScheduleResponse:
-    if GROUP_ID.fullmatch(filters.group):
-        return await crud.get_schedule_teacher(
-            db, filters.group, filters.start, filters.end
-        )
-    if filters.session:
-        return await crud.get_schedule_session(
-            db, filters.group, filters.start, filters.end
-        )
-    return await crud.get_schedule_student(
-        db, filters.group, filters.start, filters.end
+    return await crud.get_schedule(
+        db, filters.group, filters.start, filters.end, filters.session
     )

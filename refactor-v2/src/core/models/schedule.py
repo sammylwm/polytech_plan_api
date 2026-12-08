@@ -28,13 +28,11 @@ class WeekSchedule(Base):
     )
 
 
-class GroupSubjects(Base):
-    __tablename__ = "group_subjects"
-    __table_args__ = (UniqueConstraint("group", "kind"),)
+class OwnerSubjects(Base):
+    __tablename__ = "owner_subjects"
 
-    group: Mapped[str] = mapped_column(String(64), index=True)
-    kind: Mapped[ScheduleKind] = mapped_column(String(16))
-    subjects: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    owner: Mapped[str] = mapped_column(String(64), unique=True)
+    subjects: Mapped[dict[str, list[str]]] = mapped_column(JSONB, default=dict)
     updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

@@ -5,12 +5,17 @@ from zoneinfo import ZoneInfo
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from routers.schedule.crud import get_schedule_student, get_subjects
+from routers.schedule.crud import get_schedule, get_subjects, is_teacher
 
 from .ai import complete_json
 from .promt import PARSE_PROMPT
 from .schemas import AIDeadline, DeadlineParsed
-from .status import DATE_OR_TASK_REQUIRED, INVALID_AI_RESPONSE, SUBJECT_REQUIRED
+from .status import (
+    DATE_OR_TASK_REQUIRED,
+    INVALID_AI_RESPONSE,
+    SUBJECT_NOT_FOUND,
+    SUBJECT_REQUIRED,
+)
 
 TIMEZONE = ZoneInfo("Europe/Moscow")
 LOOKAHEAD = timedelta(days=30)
@@ -28,7 +33,10 @@ WEEKDAYS = (
 
 async def parse_deadline(db: AsyncSession, group: str, text: str) -> DeadlineParsed:
     today = datetime.now(TIMEZONE).date()
+    subject_error = SUBJECT_NOT_FOUND if is_teacher(group) else SUBJECT_REQUIRED
     subjects = await get_subjects(db, group)
+    if not subjects:
+        raise subject_error
     nearest = await _nearest_lessons(db, group, today)
     payload = {
         "today": f"{today.isoformat()} {WEEKDAYS[today.weekday()]}",
@@ -46,7 +54,7 @@ async def parse_deadline(db: AsyncSession, group: str, text: str) -> DeadlinePar
     except ValidationError as exc:
         raise INVALID_AI_RESPONSE from exc
     if parsed.subject is None or not 0 <= parsed.subject < len(subjects):
-        raise SUBJECT_REQUIRED
+        raise subject_error
     homework = parsed.homework.strip()
     if parsed.date is None or not homework:
         raise DATE_OR_TASK_REQUIRED
@@ -56,7 +64,7 @@ async def parse_deadline(db: AsyncSession, group: str, text: str) -> DeadlinePar
 
 
 async def _nearest_lessons(db: AsyncSession, group: str, today: date) -> dict[str, str]:
-    schedule = await get_schedule_student(
+    schedule = await get_schedule(
         db, group, today + timedelta(days=1), today + LOOKAHEAD
     )
     nearest: dict[str, str] = {}

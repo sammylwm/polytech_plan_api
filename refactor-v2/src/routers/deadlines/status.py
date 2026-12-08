@@ -13,6 +13,12 @@ SUBJECT_REQUIRED = AppHTTPException(
     name="SUBJECT_REQUIRED",
 )
 
+SUBJECT_NOT_FOUND = AppHTTPException(
+    status_code=status.HTTP_404_NOT_FOUND,
+    detail="Предмет не найден среди предметов преподавателя",
+    name="SUBJECT_NOT_FOUND",
+)
+
 DATE_OR_TASK_REQUIRED = AppHTTPException(
     status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
     detail="Не удалось определить дату или задание. Укажи их в тексте дедлайна.",

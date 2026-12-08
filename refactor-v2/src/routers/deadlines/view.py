@@ -9,6 +9,7 @@ from routers.schedule.status import (
     GROUP_NOT_FOUND,
     INVALID_SCHEDULE,
     SCHEDULE_NOT_READY,
+    TEACHER_NOT_FOUND,
     UPSTREAM_UNAVAILABLE,
 )
 
@@ -19,6 +20,7 @@ from .status import (
     AI_UNAVAILABLE,
     DATE_OR_TASK_REQUIRED,
     INVALID_AI_RESPONSE,
+    SUBJECT_NOT_FOUND,
     SUBJECT_REQUIRED,
 )
 
@@ -29,8 +31,10 @@ router = APIRouter(tags=["Deadline"])
     "/parse/",
     responses=build_responses(
         SUBJECT_REQUIRED,
+        SUBJECT_NOT_FOUND,
         DATE_OR_TASK_REQUIRED,
         GROUP_NOT_FOUND,
+        TEACHER_NOT_FOUND,
         SCHEDULE_NOT_READY,
         AI_NOT_CONFIGURED,
         AI_UNAVAILABLE,
