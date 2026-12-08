@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from settings.config import settings
+
 
 class DatabaseHelper:
     def __init__(
@@ -14,7 +16,7 @@ class DatabaseHelper:
         url: str,
         echo: bool = False,
         echo_pool: bool = False,
-        pool_size: int = 5,
+        pool_size: int = 50,
         max_overflow: int = 10,
     ):
         self.engine: AsyncEngine = create_async_engine(
@@ -37,3 +39,8 @@ class DatabaseHelper:
     async def session_gettter(self) -> AsyncGenerator[AsyncSession]:
         async with self.session_factory() as session:
             yield session
+
+
+db_helper = DatabaseHelper(
+    url=str(settings.core.database.url),
+)
