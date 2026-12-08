@@ -1,12 +1,13 @@
-from datetime import date
+from datetime import date, time
 
-from pydantic import BaseModel, Field, computed_field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
 
 from .status import END_AFTER_START, LESSON_REQUIRES_DATE
 
 
 class ScheduleRequest(BaseModel):
     group: str = Field(pattern=r"^(?:[0-9]{3}-[0-9]{3,}|[0-9]+)$")
+    session: bool = Field(default=False)
     start: date = Field(default_factory=date.today)
     end: date = Field(default_factory=date.today)
 
@@ -18,15 +19,20 @@ class ScheduleRequest(BaseModel):
 
 
 class PairTime(BaseModel):
-    start: str
-    end: str
+    model_config = ConfigDict(frozen=True)
+
+    start: time
+    end: time
+
+    @field_serializer("start", "end", when_used="json")
+    def serialize_time(self, value: time) -> str:
+        return value.strftime("%H:%M")
 
 
 class Lesson(BaseModel):
     subject: str
     pair: int = Field(ge=1, le=7)
-    start: str
-    end: str
+    pair_time: PairTime
     teacher: str = ""
     groups: list[str] = Field(default_factory=list)
     rooms: list[str] = Field(default_factory=list)
@@ -36,11 +42,6 @@ class Lesson(BaseModel):
     date_to: date | None = None
     date_lesson: date | None = None
     link: str | None = None
-
-    @computed_field
-    @property
-    def pair_time(self) -> PairTime:
-        return PairTime(start=self.start, end=self.end)
 
     @model_validator(mode="after")
     def validate_dates(self) -> "Lesson":
