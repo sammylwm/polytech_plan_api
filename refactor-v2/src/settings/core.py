@@ -22,7 +22,10 @@ class DatabaseConfig(BaseModel):
 
 
 class AIConfig(BaseModel):
-    token: str = "token"
+    token: SecretStr = SecretStr("")
+    url: str = "https://api.deepseek.com/chat/completions"
+    model: str = "deepseek-flash"
+    timeout: float = 30.0
 
 
 class CoreConfig(BaseModel):

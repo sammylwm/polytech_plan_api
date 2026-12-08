@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from sqladmin import Admin, ModelView
 
-from core.models import Deadline, WeekSchedule, db_helper
+from core.models import Deadline, GroupSubjects, WeekSchedule, db_helper
 
 
 class DeadlineAdmin(ModelView, model=Deadline):
@@ -44,8 +44,25 @@ class WeekScheduleAdmin(ModelView, model=WeekSchedule):
     can_edit = False
 
 
+class GroupSubjectsAdmin(ModelView, model=GroupSubjects):
+    name_plural = "Group subjects"
+    column_list = (
+        GroupSubjects.id,
+        GroupSubjects.group,
+        GroupSubjects.kind,
+        GroupSubjects.subjects,
+        GroupSubjects.updated_at,
+    )
+    column_searchable_list = (GroupSubjects.group,)
+    column_sortable_list = (GroupSubjects.group, GroupSubjects.updated_at)
+    column_default_sort = (GroupSubjects.updated_at, True)
+    can_create = False
+    can_edit = False
+
+
 def setup_admin(app: FastAPI) -> Admin:
     admin = Admin(app, db_helper.engine, title="Polytech Plan")
     admin.add_view(WeekScheduleAdmin)
+    admin.add_view(GroupSubjectsAdmin)
     admin.add_view(DeadlineAdmin)
     return admin

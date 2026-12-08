@@ -26,3 +26,15 @@ class WeekSchedule(Base):
     updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class GroupSubjects(Base):
+    __tablename__ = "group_subjects"
+    __table_args__ = (UniqueConstraint("group", "kind"),)
+
+    group: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[ScheduleKind] = mapped_column(String(16))
+    subjects: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

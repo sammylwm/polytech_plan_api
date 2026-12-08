@@ -2,11 +2,13 @@ from datetime import date, time
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
 
+from lib.patterns import GROUP_PATTERN
+
 from .status import END_AFTER_START, LESSON_REQUIRES_DATE
 
 
 class ScheduleRequest(BaseModel):
-    group: str = Field(pattern=r"^(?:[0-9]{3}-[0-9]{3,}|[0-9]+)$")
+    group: str = Field(pattern=GROUP_PATTERN)
     session: bool = Field(default=False)
     start: date = Field(default_factory=date.today)
     end: date = Field(default_factory=date.today)
