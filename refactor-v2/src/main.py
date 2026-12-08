@@ -1,10 +1,22 @@
+from contextlib import asynccontextmanager
+
 import uvicorn
 from fastapi import FastAPI
 
+from core.models import db_helper
 from routers import router
 from settings.config import settings
 
-app = FastAPI(debug=settings.app.debug)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # start
+    yield
+    # stop
+    await db_helper.dispose()
+
+
+app = FastAPI(debug=settings.app.debug, lifespan=lifespan)
 app.include_router(router, prefix="/api")
 
 
