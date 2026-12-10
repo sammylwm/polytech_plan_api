@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI
+from redis.asyncio import Redis
 
 from admin import setup_admin
 from core.models import db_helper
@@ -12,9 +13,20 @@ from settings.config import settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    redis = Redis(
+        host="redis",
+        port=6379,
+        db=0,
+        password=settings.core.redis.password.get_secret_value(),
+        decode_responses=True,
+        socket_timeout=5,
+    )
+    await redis.ping()
+    app.state.redis = redis
     # start
     yield
     # stop
+    await redis.aclose()
     await db_helper.dispose()
 
 

@@ -23,8 +23,6 @@ class DatabaseConfig(BaseModel):
 
 class RedisConfig(BaseModel):
     password: SecretStr = SecretStr("")
-    user: str = "user"
-    user_password: str = "u-password"
 
 
 class AIConfig(BaseModel):
