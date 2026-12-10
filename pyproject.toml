@@ -1,5 +1,5 @@
 [project]
-name = "refactor-v2"
+name = "polytech_plan_api"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
