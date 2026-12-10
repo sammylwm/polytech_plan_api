@@ -2,6 +2,20 @@ from fastapi import FastAPI
 from sqladmin import Admin, ModelView
 
 from core.models import Deadline, OwnerSubjects, WeekSchedule, db_helper
+from core.models.user import User
+
+
+class UserAdmin(ModelView, model=User):
+    column_list = (
+        User.id,
+        User.tg_uid,
+        User.group,
+        User.reminder_enabled,
+        User.reminder_time,
+        User.fio,
+    )
+    column_searchable_list = (User.tg_uid, User.fio)
+    column_sortable_list = (User.id, User.tg_uid)
 
 
 class DeadlineAdmin(ModelView, model=Deadline):
@@ -62,6 +76,7 @@ class OwnerSubjectsAdmin(ModelView, model=OwnerSubjects):
 def setup_admin(app: FastAPI) -> Admin:
     admin = Admin(app, db_helper.engine, title="Polytech Plan")
     admin.add_view(WeekScheduleAdmin)
+    admin.add_view(UserAdmin)
     admin.add_view(OwnerSubjectsAdmin)
     admin.add_view(DeadlineAdmin)
     return admin
