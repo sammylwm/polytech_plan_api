@@ -21,6 +21,12 @@ class DatabaseConfig(BaseModel):
         )
 
 
+class RedisConfig(BaseModel):
+    password: SecretStr = SecretStr("")
+    user: str = "user"
+    user_password: str = "u-password"
+
+
 class AIConfig(BaseModel):
     token: SecretStr = SecretStr("")
     url: str = "https://api.deepseek.com/chat/completions"
@@ -39,5 +45,6 @@ class AuthConfig(BaseModel):
 
 class CoreConfig(BaseModel):
     database: DatabaseConfig = DatabaseConfig()
+    redis: RedisConfig = RedisConfig()
     ai: AIConfig = AIConfig()
     auth: AuthConfig = AuthConfig()

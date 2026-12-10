@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.models import db_helper
 from core.models.user import User
 from lib.error import build_responses
-from routers.user.schemas import UserRequest, UserResponse
+from routers.user.schemas import UserRemindersRequest, UserRequest, UserResponse
 from routers.user.status import *
 
 from . import crud
@@ -34,7 +34,18 @@ async def create_user(
     )
 
 
-@router.get("/{tg_uid}", response_model=UserResponse)
+@router.patch("/{tg_uid}", response_model=UserResponse)
+async def patch_reminders(
+    tg_uid: int,
+    data: UserRemindersRequest,
+    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+) -> User:
+    return await crud.patch_reminders(db, tg_uid, data)
+
+
+@router.get(
+    "/{tg_uid}", response_model=UserResponse, responses=build_responses(USER_NOT_FOUND)
+)
 async def get_user(
     tg_uid: int,
     db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
