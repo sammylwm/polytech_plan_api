@@ -15,14 +15,6 @@ from . import crud
 router = APIRouter(tags=["User"])
 
 
-@router.get("/{tg_uid}", response_model=UserResponse)
-async def get_user(
-    tg_uid: int,
-    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
-) -> User:
-    return await crud.get_user(db=db, tg_uid=tg_uid)
-
-
 @router.get("/all", response_model=Sequence[UserResponse])
 async def get_all_users(
     db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
@@ -40,6 +32,14 @@ async def create_user(
     return await crud.create_user(
         db=db, tg_uid=body.tg_uid, group=body.group, fio=body.fio
     )
+
+
+@router.get("/{tg_uid}", response_model=UserResponse)
+async def get_user(
+    tg_uid: int,
+    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+) -> User:
+    return await crud.get_user(db=db, tg_uid=tg_uid)
 
 
 @router.delete(
