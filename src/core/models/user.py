@@ -7,7 +7,7 @@ from .base import Base
 
 
 class User(Base):
-    tg_uid: Mapped[int] = mapped_column(Integer)
+    tg_uid: Mapped[int] = mapped_column(Integer, unique=True)
     group: Mapped[str] = mapped_column(String(64))
     reminder_enabled: Mapped[bool] = mapped_column(Boolean)
     reminder_time: Mapped[time] = mapped_column(Time)
