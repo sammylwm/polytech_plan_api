@@ -6,6 +6,10 @@ from core.api import BaseApi
 class UserApi(BaseApi):
     prefix = "/user"
 
+    async def get_user(self, tg_uid: int) -> UserResponse:
+        data = await self.request("GET", "/get/", json={"tg_uid": tg_uid})
+        return UserResponse.model_validate(data)
+
     async def create_user(self, body: UserRequest) -> UserResponse:
         data = await self.request("POST", "/", json=body.model_dump())
         return UserResponse.model_validate(data)

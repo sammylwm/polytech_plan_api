@@ -22,10 +22,14 @@ async def on_error(event: ErrorEvent) -> bool:
     message = _message_from(event.update)
 
     if isinstance(exc, AppApiError):
-        if message is not None:
-            await message.answer(exc.detail)
+        if message is None:
+            return True
+        if exc.name == "USER_NOT_FOUND":
+            await message.answer(
+                "Похоже, ты ещё не зарегистрирован. Нажми /start, чтобы создать профиль."
+            )
+        await message.answer(exc.detail)
         return True
-
     if isinstance(exc, ApiError):
         logger.warning("API error %s: %s", exc.status_code, exc.detail)
         if message is not None:
