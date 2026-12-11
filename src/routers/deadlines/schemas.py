@@ -1,13 +1,8 @@
 import datetime
-from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from lib.patterns import ATTACHMENT_PATTERN
-
 from .status import END_AFTER_START
-
-Attachment = Annotated[str, Field(pattern=ATTACHMENT_PATTERN, max_length=512)]
 
 
 class DeadlineRequest(BaseModel):
@@ -34,7 +29,7 @@ class DeadlineParsed(BaseModel):
 class DeadlineCreate(DeadlineParsed):
     subject: str = Field(min_length=1, max_length=255)
     homework: str = Field(min_length=1, max_length=2000)
-    attachments: list[Attachment] = Field(default_factory=list, max_length=10)
+    attachments: list[str] = Field(default_factory=list, max_length=10)
 
 
 class DeadlineRead(DeadlineParsed):

@@ -10,23 +10,13 @@ from routers.user.status import *
 
 
 async def patch_reminders(
-    db: AsyncSession, tg_uid: int, user_model: UserRemindersRequest
+    db: AsyncSession, user: User, user_model: UserRemindersRequest
 ) -> User:
-    user = await db.scalar(select(User).where(User.tg_uid == tg_uid))
-    if not user:
-        raise USER_NOT_FOUND
     updates = user_model.model_dump(exclude_unset=True)
     for key, value in updates.items():
         setattr(user, key, value)
     await db.commit()
     await db.refresh(user)
-    return user
-
-
-async def get_user(db: AsyncSession, tg_uid: int) -> User:
-    user = await db.scalar(select(User).where(User.tg_uid == tg_uid))
-    if not user:
-        raise USER_NOT_FOUND
     return user
 
 
@@ -56,12 +46,6 @@ async def create_user(
         raise USER_ALREADY_EXISTS
 
 
-async def delete_user(
-    db: AsyncSession,
-    tg_uid: int,
-):
-    user = await db.scalar(select(User).where(User.tg_uid == tg_uid))
-    if not user:
-        raise USER_NOT_FOUND
+async def delete_user(db: AsyncSession, user: User):
     await db.delete(user)
     await db.commit()

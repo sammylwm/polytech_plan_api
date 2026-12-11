@@ -1,11 +1,9 @@
 from collections.abc import Sequence
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, status
 
-from core.models import db_helper
 from core.models.user import User
+from lib.deps import SessionDep, UserDep
 from lib.error import build_responses
 from routers.user.schemas import UserRemindersRequest, UserRequest, UserResponse
 from routers.user.status import *
@@ -17,7 +15,7 @@ router = APIRouter(tags=["User"])
 
 @router.get("/all", response_model=Sequence[UserResponse])
 async def get_all_users(
-    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+    db: SessionDep,
 ) -> Sequence[User]:
     return await crud.get_all_users(db=db)
 
@@ -27,39 +25,39 @@ async def get_all_users(
 )
 async def create_user(
     body: UserRequest,
-    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+    db: SessionDep,
 ) -> User:
     return await crud.create_user(
         db=db, tg_uid=body.tg_uid, group=body.group, fio=body.fio
     )
 
 
-@router.patch("/{tg_uid}", response_model=UserResponse)
+@router.patch("/patch", response_model=UserResponse)
 async def patch_reminders(
-    tg_uid: int,
+    user: UserDep,
     data: UserRemindersRequest,
-    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+    db: SessionDep,
 ) -> User:
-    return await crud.patch_reminders(db, tg_uid, data)
+    return await crud.patch_reminders(db, user, data)
 
 
 @router.get(
-    "/{tg_uid}", response_model=UserResponse, responses=build_responses(USER_NOT_FOUND)
+    "/get", response_model=UserResponse, responses=build_responses(USER_NOT_FOUND)
 )
 async def get_user(
-    tg_uid: int,
-    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+    user: UserDep,
+    db: SessionDep,
 ) -> User:
-    return await crud.get_user(db=db, tg_uid=tg_uid)
+    return user
 
 
 @router.delete(
-    "/{tg_uid}",
+    "/delete",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=build_responses(USER_NOT_FOUND),
 )
 async def delete_user(
-    tg_uid: int,
-    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+    user: UserDep,
+    db: SessionDep,
 ):
-    await crud.delete_user(db=db, tg_uid=tg_uid)
+    await crud.delete_user(db=db, user=user)
