@@ -224,6 +224,7 @@ def render_day(day: date, schedule: ScheduleResponse) -> str:
 
 @router.message(Command("day", "nextday"))
 async def command_day(ms: Message, command: CommandObject, schedule_api: ScheduleApi):
+    """Расписание на день"""
     if ms.from_user is None:
         return
     day = datetime.now(ZoneInfo("Europe/Moscow")).date()
@@ -242,6 +243,7 @@ async def command_week(
     schedule_api: ScheduleApi,
     user_api: UserApi,
 ):
+    """Расписание на неделю"""
     if ms.from_user is None:
         return
     day = datetime.now(ZoneInfo("Europe/Moscow")).date()
