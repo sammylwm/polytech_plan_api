@@ -3,7 +3,6 @@ from aiogram import Router
 from . import (
     auth,
     common,
-    day,
     exit,
     profile,
     week,
@@ -17,5 +16,4 @@ router.include_routers(
     auth.router,
     profile.router,
     exit.router,
-    day.router,
 )
