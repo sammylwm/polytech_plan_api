@@ -1,4 +1,7 @@
+from typing import Any
+
 import httpx
+from pydantic import BaseModel
 
 
 class ApiError(Exception):
@@ -51,13 +54,33 @@ class BaseApi:
         self,
         method: str,
         path: str,
+        *,
+        response_model: type[BaseModel] | None = None,
         tg_uid: int | None = None,
         headers: dict[str, str] | None = None,
+        json_exclude_unset: bool = False,
+        json_exclude_none: bool = False,
         **kwargs,
-    ) -> dict:
+    ) -> Any:
+        body = kwargs.get("json")
+        if isinstance(body, BaseModel):
+            kwargs["json"] = body.model_dump(
+                mode="json",
+                exclude_unset=json_exclude_unset,
+                exclude_none=json_exclude_none,
+            )
+
+        params_body = kwargs.get("params")
+        if isinstance(params_body, BaseModel):
+            kwargs["params"] = params_body.model_dump(mode="json", exclude_none=True)
+
+        if tg_uid is not None:
+            params = dict(kwargs.get("params") or {})
+            params["tg_uid"] = tg_uid
+            kwargs["params"] = params
+
         full_path = (
             f"{self.prefix.rstrip('/')}/{path.lstrip('/')}" if self.prefix else path
         )
-        if tg_uid is not None:
-            headers = {**(headers or {}), "tg_uid": str(tg_uid)}
-        return await self._api.request(method, full_path, headers=headers, **kwargs)
+        data = await self._api.request(method, full_path, headers=headers, **kwargs)
+        return response_model.model_validate(data) if response_model else data

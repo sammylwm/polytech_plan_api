@@ -11,10 +11,10 @@ class ScheduleApi(BaseApi):
         body: ScheduleRequest,
         tg_uid: int,
     ) -> ScheduleResponse:
-        data = await self.request(
+        return await self.request(
             "GET",
             "/",
+            response_model=ScheduleResponse,
             tg_uid=tg_uid,
-            json=body.model_dump(),
+            json=body,
         )
-        return ScheduleResponse.model_validate(data)
