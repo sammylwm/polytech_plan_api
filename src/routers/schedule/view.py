@@ -1,9 +1,8 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Query
 
-from core.models import db_helper
+from lib.deps import SessionDep, UserDep
 from lib.error import build_responses
 from routers.schedule.schemas import ScheduleRequest, ScheduleResponse
 
@@ -26,9 +25,8 @@ router = APIRouter(tags=["Schedule"])
     ),
 )
 async def get_schedule(
-    filters: Annotated[ScheduleRequest, Query()],
-    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+    filters: Annotated[ScheduleRequest, Query()], db: SessionDep, user: UserDep
 ) -> ScheduleResponse:
     return await crud.get_schedule(
-        db, filters.group, filters.start, filters.end, filters.session
+        db, user.group, filters.start, filters.end, filters.session
     )
