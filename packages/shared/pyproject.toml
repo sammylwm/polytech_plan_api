@@ -1,0 +1,18 @@
+[project]
+name = "shared"
+version = "0.1.0"
+readme = "README.md"
+authors = [
+    { name = "sammy", email = "lednevdosa@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "pydantic>=2.14.4",
+]
+
+[project.scripts]
+shared = "shared:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
