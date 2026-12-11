@@ -27,6 +27,7 @@ class Profile(StatesGroup):
 
 @router.message(Command("profile"))
 async def profile(ms: Message, user_api: UserApi):
+    """Мой профиль"""
     user = await user_api.get_user(ms.from_user.id)
     await ms.answer_rich(render_profile(user))
 
@@ -70,7 +71,7 @@ def render_profile(user: UserResponse) -> InputRichMessage:
 
 @router.callback_query(F.data.startswith("profile:"))
 async def profile_action(cb: CallbackQuery, state: FSMContext, user_api: UserApi):
-    _, action, owner = (cb.data or "").split(":", 2)
+    _, action, _ = (cb.data or "").split(":", 2)
     if not isinstance(cb.message, Message):
         await cb.answer()
         return
