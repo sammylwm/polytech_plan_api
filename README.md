@@ -27,7 +27,7 @@ uv run alembic upgrade head
 uv run uvicorn main:app --app-dir src --reload
 ```
 
-В `compose.dev.yaml` поднимается только PostgreSQL, он слушает `127.0.0.1:5432`. Пользователь, пароль и имя базы берутся из `src/settings/envs/.env`.
+В `compose.dev.yaml` поднимаются PostgreSQL и Redis. Они слушают `127.0.0.1:5432` и `127.0.0.1:6379`. Пользователь, пароль и имя базы, а также пароль Redis берутся из `src/settings/envs/.env`. При локальном запуске API Redis доступен по `localhost:6379`.
 
 ### Docker
 
@@ -60,6 +60,8 @@ docker compose up -d --build
 | `APP__CORE__DATABASE__USER` | `user` | Пользователь БД |
 | `APP__CORE__DATABASE__PASSWORD` | пусто | Пароль БД |
 | `APP__CORE__DATABASE__DATABASE` | `database` | Имя БД |
+| `APP__CORE__REDIS__HOST` | `localhost` | Хост Redis (в Docker - `redis`) |
+| `APP__CORE__REDIS__PORT` | `6379` | Порт Redis |
 | `APP__CORE__AI__TOKEN` | пусто | Токен LLM. Если он пустой, `/deadlines/parse/` отвечает 503 |
 | `APP__CORE__AI__URL` | `https://api.deepseek.com/chat/completions` | OpenAI-совместимый endpoint |
 | `APP__CORE__AI__MODEL` | `deepseek-flash` | Модель |

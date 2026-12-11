@@ -22,6 +22,8 @@ class DatabaseConfig(BaseModel):
 
 
 class RedisConfig(BaseModel):
+    host: str = "localhost"
+    port: int = 6379
     password: SecretStr = SecretStr("")
 
 

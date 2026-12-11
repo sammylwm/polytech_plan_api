@@ -1,15 +1,18 @@
 from datetime import datetime
 
+from redis.client import Redis
 from sqlalchemy import select
 
 from core.models import User, db_helper
 
 
-async def get_reminders():
+async def get_reminders(redis: Redis) -> list[int]:
     async with db_helper.session_factory() as session:
         now_minute = datetime.now().time().replace(second=0, microsecond=0)
         stmt = select(User.tg_uid).where(
             User.reminder_enabled == True, User.reminder_time == now_minute
         )
-        users = (await session.scalars(stmt)).all()
-        return users
+        users = list((await session.scalars(stmt)).all())
+    if users:
+        await redis.rpush("tg:reminders", *users)
+    return users
