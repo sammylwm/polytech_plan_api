@@ -16,7 +16,10 @@ class UserApi(BaseApi):
 
     async def patch_user(self, body: UserRemindersRequest, tg_uid: int) -> UserResponse:
         data = await self.request(
-            "PATCH", "/", params={"tg_uid": tg_uid}, json=body.model_dump()
+            "PATCH",
+            "/",
+            params={"tg_uid": tg_uid},
+            json=body.model_dump(exclude_none=True, exclude_unset=True),
         )
         return UserResponse.model_validate(data)
 
