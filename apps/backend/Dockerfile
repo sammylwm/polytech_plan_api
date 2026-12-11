@@ -38,7 +38,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 
 EXPOSE 8000
-COPY entrypoint.sh ./
+COPY apps/backend/entrypoint.sh ./
 RUN chmod +x entrypoint.sh
 
 ENTRYPOINT ["sh", "./entrypoint.sh"]
