@@ -19,7 +19,7 @@ class UserApi(BaseApi):
             "PATCH",
             "/",
             params={"tg_uid": tg_uid},
-            json=body.model_dump(exclude_none=True, exclude_unset=True),
+            json=body.model_dump(mode="json", exclude_none=True, exclude_unset=True),
         )
         return UserResponse.model_validate(data)
 
