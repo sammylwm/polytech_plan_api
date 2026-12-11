@@ -21,6 +21,8 @@ class UserApi(BaseApi):
             response_model=UserResponse,
             tg_uid=tg_uid,
             json=body,
+            json_exclude_none=True,
+            json_exclude_unset=True,
         )
 
     async def delete_user(self, tg_uid: int):
