@@ -1,9 +1,8 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Query, status
 
-from core.models import db_helper
+from lib.deps import SessionDep, UserDep
 from lib.error import build_responses
 from routers.schedule.status import (
     GROUP_NOT_FOUND,
@@ -38,9 +37,10 @@ router = APIRouter(tags=["Deadline"])
 @router.get("/", responses=build_responses(END_AFTER_START))
 async def deadline_list(
     filters: Annotated[DeadlineRequest, Query()],
-    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+    db: SessionDep,
+    user: UserDep,
 ) -> list[DeadlineRead]:
-    return await crud.list_deadlines(db, filters.group, filters.start, filters.end)
+    return await crud.list_deadlines(db, user.group, filters.start, filters.end)
 
 
 @router.post(
@@ -61,9 +61,10 @@ async def deadline_list(
 )
 async def deadline_parse(
     body: DeadlineParse,
-    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+    db: SessionDep,
+    user: UserDep,
 ) -> DeadlineParsed:
-    return await crud.parse_deadline(db, body.group, body.text)
+    return await crud.parse_deadline(db, user.group, body.text)
 
 
 @router.post(
@@ -80,9 +81,10 @@ async def deadline_parse(
 )
 async def deadline_create(
     body: DeadlineCreate,
-    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+    db: SessionDep,
+    user: UserDep,
 ) -> DeadlineRead:
-    return await crud.create_deadline(db, body)
+    return await crud.create_deadline(db, user.group, body)
 
 
 @router.delete(
@@ -92,6 +94,6 @@ async def deadline_create(
 )
 async def deadline_delete(
     deadline_id: int,
-    db: Annotated[AsyncSession, Depends(db_helper.session_getter)],
+    db: SessionDep,
 ) -> None:
     await crud.delete_deadline(db, deadline_id)

@@ -10,7 +10,7 @@ import httpx
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.models import LoginSession
+from core.models import LoginSession, User
 from lib.error import AppHTTPException
 from settings.config import settings
 
@@ -103,10 +103,8 @@ async def submit_login(db: AsyncSession, data: LoginSubmit) -> LoginStatus:
         or session.expires_at < datetime.now(UTC)
     ):
         raise LOGIN_NOT_FOUND
-    if (
-        session.user_id is not None
-        and init_data_user(data.init_data) != session.user_id
-    ):
+    user_id = init_data_user(data.init_data)
+    if session.user_id is not None and user_id != session.user_id:
         raise INIT_DATA_INVALID
     session.attempts += 1
     if session.attempts > auth.max_attempts:
@@ -129,6 +127,13 @@ async def submit_login(db: AsyncSession, data: LoginSubmit) -> LoginStatus:
     )
     if session is None:
         raise LOGIN_NOT_FOUND
+    user = await db.scalar(select(User).where(User.tg_uid == user_id))
+    if user is None:
+        user = User(tg_uid=user_id, group=result.group, fio=result.fio)
+        db.add(user)
+    else:
+        user.group = result.group
+        user.fio = result.fio
     session.status = "ready"
     session.fio = result.fio
     session.group = result.group

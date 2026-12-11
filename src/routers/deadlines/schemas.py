@@ -3,7 +3,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from lib.patterns import ATTACHMENT_PATTERN, GROUP_PATTERN
+from lib.patterns import ATTACHMENT_PATTERN
 
 from .status import END_AFTER_START
 
@@ -11,9 +11,8 @@ Attachment = Annotated[str, Field(pattern=ATTACHMENT_PATTERN, max_length=512)]
 
 
 class DeadlineRequest(BaseModel):
-    group: str = Field(pattern=GROUP_PATTERN)
-    start: datetime.date
-    end: datetime.date
+    start: datetime.date = Field(default_factory=lambda: datetime.date.today())
+    end: datetime.date = Field(default_factory=lambda: datetime.date.today())
 
     @model_validator(mode="after")
     def check_dates(self) -> "DeadlineRequest":
@@ -23,7 +22,6 @@ class DeadlineRequest(BaseModel):
 
 
 class DeadlineParse(BaseModel):
-    group: str = Field(pattern=GROUP_PATTERN)
     text: str = Field(min_length=1, max_length=2000)
 
 
@@ -34,7 +32,6 @@ class DeadlineParsed(BaseModel):
 
 
 class DeadlineCreate(DeadlineParsed):
-    group: str = Field(pattern=GROUP_PATTERN)
     subject: str = Field(min_length=1, max_length=255)
     homework: str = Field(min_length=1, max_length=2000)
     attachments: list[Attachment] = Field(default_factory=list, max_length=10)
@@ -42,7 +39,6 @@ class DeadlineCreate(DeadlineParsed):
 
 class DeadlineRead(DeadlineParsed):
     id: int
-    group: str
     attachments: list[str] = Field(default_factory=list)
 
 

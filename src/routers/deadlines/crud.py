@@ -66,11 +66,13 @@ async def parse_deadline(db: AsyncSession, group: str, text: str) -> DeadlinePar
     )
 
 
-async def create_deadline(db: AsyncSession, body: DeadlineCreate) -> DeadlineRead:
-    if body.subject not in await get_subjects(db, body.group):
+async def create_deadline(
+    db: AsyncSession, group: str, body: DeadlineCreate
+) -> DeadlineRead:
+    if body.subject not in await get_subjects(db, group):
         raise SUBJECT_NOT_FOUND
     deadline = Deadline(
-        group=body.group,
+        group=group,
         date=body.date,
         subject=body.subject,
         description=body.homework.strip(),

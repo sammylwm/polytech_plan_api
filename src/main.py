@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 import uvicorn
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from redis.asyncio import Redis
 
 from admin import setup_admin
@@ -48,20 +48,6 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(debug=settings.app.debug, lifespan=lifespan)
-
-
-@app.get("/debug/jons")
-async def get_jobs(request: Request):
-    return [
-        {
-            "id": job.id,
-            "name": job.name,
-            "trigger": str(job.trigger),
-            "next_run_time": job.next_run_time,
-        }
-        for job in request.app.state.scheduler.get_jobs()
-    ]
-
 
 app.include_router(router, prefix="/api")
 app.include_router(login_page_router)
