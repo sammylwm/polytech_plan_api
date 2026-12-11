@@ -8,9 +8,13 @@ authors = [
 ]
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "shared",
     "aiohttp>=3.9",
     "aiogram>=3.31.0",
     "pydantic>=2.13.5",
     "pydantic-settings>=2.16.2",
     "httpx>=0.29.0",
 ]
+
+[tool.uv.sources]
+shared = { workspace = true }

@@ -1,15 +1,34 @@
-FROM ghcr.io/astral-sh/uv:python3.13-alpine
+FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS builder
 
-LABEL authors="sammy"
+WORKDIR /app
 
-WORKDIR /src
-
-RUN apk add --no-cache tzdata
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
 
 COPY pyproject.toml uv.lock ./
+COPY packages/shared/pyproject.toml packages/shared/
+COPY apps/backend/pyproject.toml apps/backend/
+COPY apps/bot/pyproject.toml apps/bot/
+COPY packages/shared packages/shared
+
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-install-project --no-dev
+    uv sync --frozen --no-dev --no-install-project --package vvpd-bot
 
-COPY src ./src
+COPY apps/bot apps/bot
 
-CMD [".venv/bin/python", "src/main.py"]
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --package vvpd-bot
+
+FROM python:3.13-slim-bookworm
+
+WORKDIR /app
+
+COPY --from=builder /app/.venv /app/.venv
+COPY --from=builder /app/apps/bot /app/apps/bot
+COPY --from=builder /app/packages/shared /app/packages/shared
+
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONPATH="/app/apps/bot/src:/app/packages/shared/src" \
+    PYTHONUNBUFFERED=1
+
+CMD ["python", "/app/apps/bot/src/main.py"]

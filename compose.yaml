@@ -1,10 +1,11 @@
 services:
   api:
     build:
-      dockerfile: ./Dockerfile
+      context: .
+      dockerfile: apps/backend/Dockerfile
     restart: unless-stopped
     env_file:
-      - src/settings/envs/.env
+      - ./apps/backend/src/settings/envs/.env
     environment:
       APP__CORE__DATABASE__HOST: db
       APP__CORE__REDIS__HOST: redis
@@ -18,12 +19,32 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  bot:
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./apps/bot/src/settings/.env
+    environment:
+      APP__CORE__REDIS__HOST: redis
+      APP__CORE__API__PATH: http://api:8000
+    networks:
+      - default
+    depends_on:
+      api:
+        condition: service_started
+      redis:
+        condition: service_healthy
 
   db:
     image: docker.io/library/postgres:17
     restart: unless-stopped
     env_file:
-      - src/settings/envs/.env
+      - ./apps/backend/src/settings/envs/.env
     entrypoint:
       - sh
       - -c
@@ -47,7 +68,7 @@ services:
       - default
       - shared
     env_file:
-      - src/settings/envs/.env
+      - ./apps/backend/src/settings/envs/.env
     entrypoint:
       - sh
       - -c
@@ -63,12 +84,12 @@ services:
       retries: 5
       start_period: 5s
 
-
 volumes:
   polytech_plan:
   redis-data:
 
 networks:
   shared:
-    external: true
     name: poly-shared
+  default:
+    name: polytech-plan

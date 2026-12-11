@@ -1,37 +1,42 @@
 FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS builder
 
-ENV UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy \
-    UV_PYTHON_DOWNLOADS=0
-
 WORKDIR /app
 
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+
+# копируем манифесты монорепы для кэширования слоев
+COPY pyproject.toml uv.lock ./
+COPY packages/shared/pyproject.toml packages/shared/
+COPY apps/backend/pyproject.toml apps/backend/
+COPY apps/bot/pyproject.toml apps/bot/
+COPY packages/shared packages/shared
+
+# ставим зависимости бэкенда без самого исходного кода
 RUN --mount=type=cache,target=/root/.cache/uv \
-    --mount=type=bind,source=uv.lock,target=uv.lock \
-    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --locked --no-install-project --no-dev
+    uv sync --frozen --no-dev --no-install-project --package polytech_plan_api
 
-COPY alembic.ini ./
-COPY alembic ./alembic
-COPY src ./src
+# копируем исходники shared и бэка
+COPY apps/backend apps/backend
 
+# доустанавливаем сам проект
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --package polytech_plan_api
 
+# финальный чистый образ
 FROM python:3.13-slim-bookworm
 
-LABEL authors="sammy"
-
-RUN groupadd --system app && useradd --system --gid app --home-dir /app app
-
 WORKDIR /app
 
-COPY --from=builder --chown=app:app /app /app
+# забираем готовое venv окружение
+COPY --from=builder /app/.venv /app/.venv
+COPY --from=builder /app/apps/backend /app/apps/backend
+COPY --from=builder /app/packages/shared /app/packages/shared
 
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
-
-USER app
+    PYTHONPATH="/app/apps/backend/src:/app/packages/shared/src" \
+    PYTHONUNBUFFERED=1
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn main:app --app-dir src --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

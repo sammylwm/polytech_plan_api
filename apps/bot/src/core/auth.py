@@ -1,4 +1,11 @@
-from shared.auth import AuthInLk, AuthResponse, LoginCreate, LoginStatus, LoginSubmit
+from shared.auth import (
+    AuthInLk,
+    AuthResponse,
+    LoginCreate,
+    LoginLink,
+    LoginStatus,
+    LoginSubmit,
+)
 
 from settings.config import settings
 
@@ -12,19 +19,20 @@ class AuthApi(BaseApi):
         data = await self.request("POST", "/", json=body.model_dump())
         return AuthResponse.model_validate(data)
 
-    async def create_session(self) -> LoginCreate:
+    async def create_session(self, body: LoginCreate) -> LoginLink:
         data = await self.request(
             "POST",
             "/sessions/",
-            json={"x-bot-secret": settings.core.api.bot_secret.get_secret_value()},
+            headers={"x-bot-secret": settings.core.api.bot_secret.get_secret_value()},
+            json=body.model_dump(),
         )
-        return LoginCreate.model_validate(data)
+        return LoginLink.model_validate(data)
 
-    async def get_login_session(self) -> LoginStatus:
+    async def get_login_session(self, link_id: str) -> LoginStatus:
         data = await self.request(
             "GET",
-            f"/sessions/{settings.app.token.get_secret_value()}/",
-            json={"x-bot-secret": settings.core.api.bot_secret.get_secret_value()},
+            f"/sessions/{link_id}",
+            headers={"x-bot-secret": settings.core.api.bot_secret.get_secret_value()},
         )
         return LoginStatus.model_validate(data)
 

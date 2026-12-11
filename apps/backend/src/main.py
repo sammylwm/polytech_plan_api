@@ -3,8 +3,10 @@ from contextlib import asynccontextmanager
 import uvicorn
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
+from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
+from shared.lib import AppHTTPException
 
 from admin import setup_admin
 from core.models import db_helper
@@ -51,6 +53,18 @@ app = FastAPI(debug=settings.app.debug, lifespan=lifespan)
 
 app.include_router(router, prefix="/api")
 app.include_router(login_page_router)
+
+
+@app.exception_handler(AppHTTPException)
+async def app_http_exception_handler(request, exc: AppHTTPException):
+    if exc.status_code in (204, 304):
+        return Response(status_code=exc.status_code, headers=exc.headers)
+    return JSONResponse(
+        {"detail": exc.detail, "name": exc.name},
+        status_code=exc.status_code,
+        headers=exc.headers,
+    )
+
 
 if settings.app.debug:
     setup_admin(app)

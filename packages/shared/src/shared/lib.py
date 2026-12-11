@@ -1,7 +1,8 @@
 GROUP_PATTERN = r"^(?:[0-9]{3}-[0-9]{3,4}|[0-9]+)$"
 
 
-from fastapi import HTTPException
+from collections.abc import Mapping
+
 from pydantic import BaseModel
 
 
@@ -9,10 +10,27 @@ class ErrorSchema(BaseModel):
     detail: str
 
 
-class AppHTTPException(HTTPException):
-    def __init__(self, status_code: int, detail: str, name: str | None = None):
-        super().__init__(status_code=status_code, detail=detail)
+class AppHTTPException(Exception):
+    def __init__(
+        self,
+        status_code: int,
+        detail: str,
+        name: str | None = None,
+        headers: Mapping[str, str] | None = None,
+    ):
+        super().__init__(detail)  # str(exc) == detail
+        self.status_code = status_code
+        self.detail = detail
         self.name = name or detail
+        self.headers = headers
+
+    def fresh(self) -> "AppHTTPException":
+        return type(self)(
+            self.status_code,
+            self.detail,
+            self.name,
+            dict(self.headers) if self.headers else None,
+        )
 
 
 def build_responses(*errors: AppHTTPException) -> dict:

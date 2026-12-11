@@ -26,7 +26,7 @@ async def on_error(event: ErrorEvent) -> bool:
             return True
         if exc.name == "USER_NOT_FOUND":
             await message.answer(
-                "Похоже, ты ещё не зарегистрирован. Нажми /start, чтобы создать профиль."
+                "Похоже, ты ещё не зарегистрирован. Нажми /login, чтобы создать профиль."
             )
         await message.answer(exc.detail)
         return True

@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "shared",
     "alembic>=1.20.1",
     "apscheduler>=3.11.3",
     "asyncpg>=0.32.0",
@@ -31,3 +32,6 @@ build-backend = "uv_build"
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+shared = { workspace = true }
