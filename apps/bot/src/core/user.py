@@ -14,8 +14,8 @@ class UserApi(BaseApi):
         data = await self.request("POST", "/", json=body.model_dump())
         return UserResponse.model_validate(data)
 
-    async def patch_user(self, body: UserRemindersRequest) -> UserResponse:
-        data = await self.request("PATCH", "/", json=body.model_dump())
+    async def patch_user(self, body: UserRemindersRequest, tg_uid: int) -> UserResponse:
+        data = await self.request("PATCH", "/", tg_uid=tg_uid, json=body.model_dump())
         return UserResponse.model_validate(data)
 
     async def delete_user(self, tg_uid: int):
