@@ -45,17 +45,20 @@ def render_day(day: date, schedule: ScheduleResponse):
     ]
     if lessons:
         for index, lesson in enumerate(lessons):
+            time_range = f"{lesson.pair_time.start:%H:%M}–{lesson.pair_time.end:%H:%M}"
             if index:
                 parts.append("---")
             parts.extend(
                 [
                     f"### {lesson.pair} пара",
-                    f"🕒 **{(lesson.pair_time)}**",
+                    f"🕒 **{(time_range)}**",
                     f"**{(lesson.subject)}**",
                 ]
             )
-            parts.append(f"📖 {(lesson.type)}")
-            parts.append(f"👤 {(lesson.teacher)}")
+            if lesson.type:
+                parts.append(f"📖 {lesson.type}")
+            if lesson.teacher:
+                parts.append(f"👤 {lesson.teacher}")
             if lesson.groups:
                 parts.append(f"👥 Группы: {(', '.join(lesson.groups))}")
             rooms = ", ".join(lesson.rooms)
