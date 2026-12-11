@@ -8,6 +8,7 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
+    WebAppInfo,
 )
 from shared.auth import AuthResponse, LoginCreate, LoginLink, LoginStatus
 
@@ -19,7 +20,9 @@ OnSuccess = Callable[[Message, AuthResponse], Awaitable[None]]
 
 
 def login_keyboard(link: LoginLink) -> InlineKeyboardMarkup:
-    button = InlineKeyboardButton(text="🔐 Войти в ЛК", url=link.login_url)
+    button = InlineKeyboardButton(
+        text="🔐 Войти в ЛК", web_app=WebAppInfo(url=link.login_url)
+    )
     return InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
