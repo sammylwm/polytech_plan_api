@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 from aiogram import Router
 from aiogram.filters import Command, CommandObject
-from aiogram.types import Message
+from aiogram.types import InputRichMessage, Message
 from shared.schedule import ScheduleRequest, ScheduleResponse
 
 from core import ScheduleApi, UserApi
@@ -31,7 +31,7 @@ async def day(
     schedule = await schedule_api.get_schedule(
         ScheduleRequest(start=day, end=day), tg_uid=ms.from_user.id
     )
-    await ms.answer_rich(render_day(day, schedule))
+    await ms.answer_rich(InputRichMessage(markdown=render_day(day, schedule)))
 
 
 def render_day(day: date, schedule: ScheduleResponse):
