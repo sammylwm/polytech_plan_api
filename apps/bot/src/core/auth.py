@@ -31,7 +31,7 @@ class AuthApi(BaseApi):
     async def get_login_session(self, link_id: str) -> LoginStatus:
         data = await self.request(
             "GET",
-            f"/sessions/{link_id}",
+            f"/sessions/{link_id}/",
             headers={"x-bot-secret": settings.core.api.bot_secret.get_secret_value()},
         )
         return LoginStatus.model_validate(data)

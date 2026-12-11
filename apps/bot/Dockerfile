@@ -12,12 +12,12 @@ COPY apps/bot/pyproject.toml apps/bot/
 COPY packages/shared packages/shared
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-install-project --package vvpd-bot
+    uv sync --frozen --no-dev --no-install-project --package bot
 
 COPY apps/bot apps/bot
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --package vvpd-bot
+    uv sync --frozen --no-dev --package bot
 
 FROM python:3.13-slim-bookworm
 

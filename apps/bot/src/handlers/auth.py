@@ -3,6 +3,7 @@ from aiogram.filters import Command
 from aiogram.types import InputRichMessage, Message
 
 from core.api import AppApiError
+from core.auth import AuthApi
 from core.user import UserApi
 
 from .web_login import start_web_login
@@ -11,7 +12,7 @@ router = Router()
 
 
 @router.message(Command("login"))
-async def login(ms: Message, user_api: UserApi):
+async def login(ms: Message, user_api: UserApi, auth_api: AuthApi):
     """вход в свой аккаунт"""
     try:
         await user_api.get_user(ms.from_user.id)
@@ -25,4 +26,4 @@ async def login(ms: Message, user_api: UserApi):
                 )
             )
         )
-        await start_web_login(ms, user_api)
+        await start_web_login(ms, auth_api)
