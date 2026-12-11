@@ -19,4 +19,4 @@ class UserApi(BaseApi):
         return UserResponse.model_validate(data)
 
     async def delete_user(self, tg_uid: int):
-        await self.request("DELETE", "/", json={"tg_uid": tg_uid})
+        await self.request("DELETE", "/", params={"tg_uid": tg_uid})
