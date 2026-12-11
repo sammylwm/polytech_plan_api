@@ -40,9 +40,33 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: docker.io/library/redis:7.4-alpine
+    restart: unless-stopped
+    networks:
+      - default
+      - shared
+    env_file:
+      - src/settings/envs/.env
+    entrypoint:
+      - sh
+      - -c
+      - 'exec docker-entrypoint.sh redis-server --requirepass "$$APP__CORE__REDIS__PASSWORD" --appendonly yes --appendfsync everysec'
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$APP__CORE__REDIS__PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+
 volumes:
   polytech_plan:
-
+  redis-data:
 
 networks:
   shared:
