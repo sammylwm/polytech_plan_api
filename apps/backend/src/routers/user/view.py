@@ -32,7 +32,7 @@ async def create_user(
     )
 
 
-@router.patch("/patch", response_model=UserResponse)
+@router.patch("/", response_model=UserResponse)
 async def patch_reminders(
     user: UserDep,
     data: UserRemindersRequest,
@@ -52,7 +52,7 @@ async def get_user(
 
 
 @router.delete(
-    "/delete",
+    "/",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=build_responses(USER_NOT_FOUND),
 )

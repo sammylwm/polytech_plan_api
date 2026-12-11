@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qsl
 
 import httpx
+from shared.auth import LoginCreate, LoginLink, LoginStatus, LoginSubmit
 from shared.lib import AppHTTPException
-from shared.schemas import LoginCreate, LoginLink, LoginStatus, LoginSubmit
 from shared.status import (
     INIT_DATA_INVALID,
     LK_UNAVAILABLE,
