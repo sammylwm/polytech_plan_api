@@ -7,7 +7,7 @@ class UserApi(BaseApi):
     prefix = "/user"
 
     async def get_user(self, tg_uid: int) -> UserResponse:
-        data = await self.request("GET", "/get/", json={"tg_uid": tg_uid})
+        data = await self.request("GET", "/get/", params={"tg_uid": tg_uid})
         return UserResponse.model_validate(data)
 
     async def create_user(self, body: UserRequest) -> UserResponse:

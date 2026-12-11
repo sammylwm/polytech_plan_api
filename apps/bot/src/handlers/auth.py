@@ -5,15 +5,16 @@ from aiogram.types import InputRichMessage, Message
 from core.api import AppApiError
 from core.user import UserApi
 
-from .auth.web_login import start_web_login
+from .web_login import start_web_login
 
 router = Router()
 
 
 @router.message(Command("login"))
-async def login(ms: Message, api: UserApi):
+async def login(ms: Message, user_api: UserApi):
+    """вход в свой аккаунт"""
     try:
-        await api.get_user(ms.from_user.id)
+        await user_api.get_user(ms.from_user.id)
     except AppApiError:
         await ms.answer_rich(
             InputRichMessage(
@@ -24,4 +25,4 @@ async def login(ms: Message, api: UserApi):
                 )
             )
         )
-        await start_web_login(ms, api)
+        await start_web_login(ms, user_api)

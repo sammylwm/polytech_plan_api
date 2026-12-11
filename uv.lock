@@ -4,10 +4,10 @@ requires-python = "==3.13.*"
 
 [manifest]
 members = [
+    "backend",
+    "bot",
     "polytech-plan",
-    "polytech-plan-api",
     "shared",
-    "vvpd-bot",
 ]
 
 [[package]]
@@ -191,6 +191,43 @@ wheels = [
 ]
 
 [[package]]
+name = "backend"
+version = "0.1.0"
+source = { virtual = "apps/backend" }
+dependencies = [
+    { name = "alembic" },
+    { name = "apscheduler" },
+    { name = "asyncpg" },
+    { name = "beautifulsoup4" },
+    { name = "fastapi", extra = ["standard"] },
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+    { name = "redis" },
+    { name = "shared" },
+    { name = "sqladmin" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic", specifier = ">=1.20.1" },
+    { name = "apscheduler", specifier = ">=3.11.3" },
+    { name = "asyncpg", specifier = ">=0.32.0" },
+    { name = "beautifulsoup4", specifier = ">=4.15.0" },
+    { name = "fastapi", extras = ["standard"], specifier = ">=0.165.2" },
+    { name = "httpx", specifier = ">=0.29.0" },
+    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "redis", specifier = ">=8.2.0" },
+    { name = "shared", editable = "packages/shared" },
+    { name = "sqladmin", specifier = ">=0.33.0" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.10" },
+    { name = "uvicorn", specifier = ">=0.56.0" },
+]
+
+[[package]]
 name = "beautifulsoup4"
 version = "4.15.0"
 source = { registry = "https://pypi.org/simple" }
@@ -201,6 +238,29 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/43/65/318323f98dbee45d42dff61d8f047181bc6f2268a9068cfad035a46be5af/beautifulsoup4-4.15.0.tar.gz", hash = "sha256:288e3ca7d54b06f2ac191970bc275c1939cb46d450b255bf6718b04aa37ab4f7", size = 632571, upload-time = "2026-06-07T16:44:20.453Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/88/c6/92fcd42f1ba33e1184263f25bfabf3d27c383410470f169e4b8163bf9c17/beautifulsoup4-4.15.0-py3-none-any.whl", hash = "sha256:d6f88de62e1d4e38ecb1077eb9724cd0eff29d2a08ca16a401e9b9e93f117cf9", size = 109924, upload-time = "2026-06-07T16:44:21.566Z" },
+]
+
+[[package]]
+name = "bot"
+version = "0.1.0"
+source = { virtual = "apps/bot" }
+dependencies = [
+    { name = "aiogram" },
+    { name = "aiohttp" },
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+    { name = "shared" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aiogram", specifier = ">=3.31.0" },
+    { name = "aiohttp", specifier = ">=3.9" },
+    { name = "httpx", specifier = ">=0.29.0" },
+    { name = "pydantic", specifier = ">=2.13.5" },
+    { name = "pydantic-settings", specifier = ">=2.16.2" },
+    { name = "shared", editable = "packages/shared" },
 ]
 
 [[package]]
@@ -814,43 +874,6 @@ version = "0.1.0"
 source = { virtual = "." }
 
 [[package]]
-name = "polytech-plan-api"
-version = "0.1.0"
-source = { virtual = "apps/backend" }
-dependencies = [
-    { name = "alembic" },
-    { name = "apscheduler" },
-    { name = "asyncpg" },
-    { name = "beautifulsoup4" },
-    { name = "fastapi", extra = ["standard"] },
-    { name = "httpx" },
-    { name = "pydantic" },
-    { name = "pydantic-settings" },
-    { name = "redis" },
-    { name = "shared" },
-    { name = "sqladmin" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-    { name = "uvicorn" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "alembic", specifier = ">=1.20.1" },
-    { name = "apscheduler", specifier = ">=3.11.3" },
-    { name = "asyncpg", specifier = ">=0.32.0" },
-    { name = "beautifulsoup4", specifier = ">=4.15.0" },
-    { name = "fastapi", extras = ["standard"], specifier = ">=0.165.2" },
-    { name = "httpx", specifier = ">=0.29.0" },
-    { name = "pydantic", specifier = ">=2.14.4" },
-    { name = "pydantic-settings", specifier = ">=2.16.4" },
-    { name = "redis", specifier = ">=8.2.0" },
-    { name = "shared", editable = "packages/shared" },
-    { name = "sqladmin", specifier = ">=0.33.0" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.10" },
-    { name = "uvicorn", specifier = ">=0.56.0" },
-]
-
-[[package]]
 name = "propcache"
 version = "0.5.4"
 source = { registry = "https://pypi.org/simple" }
@@ -1296,29 +1319,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/29/7b/24a67730c481018d24d1f741f7a2ee70dd1558ee0fef68ba1fe07011cc29/uvloop-0.24.0-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:11ae276915df093f3d8981ced45b2f0922bee52803cb67afe1e5e021b8007727", size = 4494669, upload-time = "2026-12-08T21:14:26.708Z" },
     { url = "https://files.pythonhosted.org/packages/a7/0b/6f827de6396f2db233056ddaac5cd05bdee98ddb879890a535c40a64d86c/uvloop-0.24.0-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:518283a064a9eefd8737ca981f1d6b258120afe5e6b9742e9c6caeed16657362", size = 4235895, upload-time = "2026-12-08T21:14:28.193Z" },
     { url = "https://files.pythonhosted.org/packages/a1/82/3da5b070885688795fb07b894376956ba113a4147f01c245c9213859f8b2/uvloop-0.24.0-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:89db2d9d035597d18d246f80d67fb0d492231bfa60101623297d02f8d8cd9559", size = 4366299, upload-time = "2026-12-08T21:14:30.128Z" },
-]
-
-[[package]]
-name = "vvpd-bot"
-version = "0.1.0"
-source = { virtual = "apps/bot" }
-dependencies = [
-    { name = "aiogram" },
-    { name = "aiohttp" },
-    { name = "httpx" },
-    { name = "pydantic" },
-    { name = "pydantic-settings" },
-    { name = "shared" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aiogram", specifier = ">=3.31.0" },
-    { name = "aiohttp", specifier = ">=3.9" },
-    { name = "httpx", specifier = ">=0.29.0" },
-    { name = "pydantic", specifier = ">=2.13.5" },
-    { name = "pydantic-settings", specifier = ">=2.16.2" },
-    { name = "shared", editable = "packages/shared" },
 ]
 
 [[package]]

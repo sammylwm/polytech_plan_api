@@ -13,7 +13,7 @@ from . import crud
 router = APIRouter(tags=["User"])
 
 
-@router.get("/all", response_model=Sequence[UserResponse])
+@router.get("/all/", response_model=Sequence[UserResponse])
 async def get_all_users(
     db: SessionDep,
 ) -> Sequence[User]:
@@ -42,7 +42,7 @@ async def patch_reminders(
 
 
 @router.get(
-    "/get", response_model=UserResponse, responses=build_responses(USER_NOT_FOUND)
+    "/get/", response_model=UserResponse, responses=build_responses(USER_NOT_FOUND)
 )
 async def get_user(
     user: UserDep,

@@ -36,4 +36,5 @@ START_MESSAGE = """# 🎓 Твой учебный помощник
 
 @router.message(Command("start"))
 async def start(ms: Message):
+    """start бота"""
     await ms.answer_rich(InputRichMessage(markdown=START_MESSAGE))

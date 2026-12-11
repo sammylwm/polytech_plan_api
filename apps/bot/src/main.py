@@ -9,11 +9,12 @@ from aiogram.types import ErrorEvent
 from commands import collect_commands
 from core.api import ApiClient
 from error import on_error
+from handlers import router
 from midleware import ApiMiddleware
 from settings.config import settings
 
 dp = Dispatcher()
-
+dp.include_router(router)
 http_client = httpx.AsyncClient()
 api_client = ApiClient(base_url=settings.core.api.path, client=http_client)
 

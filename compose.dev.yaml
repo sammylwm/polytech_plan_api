@@ -1,24 +1,46 @@
 services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./apps/backend/src/settings/envs/.env
+    environment:
+      APP__CORE__DATABASE__HOST: db
+      APP__CORE__REDIS__HOST: redis
+    networks:
+      - default
+      - shared
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   db:
     image: docker.io/library/postgres:17
     restart: unless-stopped
     env_file:
-      - src/settings/envs/.env
+      - ./apps/backend/src/settings/envs/.env
+    ports:
+      - "127.0.0.1:5432:5432"
     entrypoint:
       - sh
       - -c
       - |
-        set -e
         export POSTGRES_USER="$$APP__CORE__DATABASE__USER"
         export POSTGRES_PASSWORD="$$APP__CORE__DATABASE__PASSWORD"
         export POSTGRES_DB="$$APP__CORE__DATABASE__DATABASE"
         exec docker-entrypoint.sh postgres
     volumes:
       - polytech_plan:/var/lib/postgresql/data
-    ports:
-      - "127.0.0.1:5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$APP__CORE__DATABASE__USER -d $$APP__CORE__DATABASE__DATABASE"]
+      test: ["CMD-SHELL", "pg_isready -U $${APP__CORE__DATABASE__USER} -d $${APP__CORE__DATABASE__DATABASE}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -26,8 +48,11 @@ services:
   redis:
     image: docker.io/library/redis:7.4-alpine
     restart: unless-stopped
+    networks:
+      - default
+      - shared
     env_file:
-      - src/settings/envs/.env
+      - ./apps/backend/src/settings/envs/.env
     entrypoint:
       - sh
       - -c
@@ -46,3 +71,9 @@ services:
 volumes:
   polytech_plan:
   redis-data:
+
+networks:
+  shared:
+    name: poly-shared
+  default:
+    name: polytech-plan
