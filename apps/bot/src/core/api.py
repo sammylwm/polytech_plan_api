@@ -27,6 +27,13 @@ class ApiClient:
     async def request(self, method: str, path: str, **kwargs) -> dict:
         url = f"{self.base_url}{self.prefix}/{path.lstrip('/')}"
         response = await self._client.request(method, url, **kwargs)
+
+        if 300 <= response.status_code < 400:
+            raise ApiError(
+                response.status_code,
+                f"redirect to {response.headers.get('location')}",
+            )
+
         if response.status_code >= 400:
             try:
                 payload = response.json()
@@ -41,6 +48,10 @@ class ApiClient:
             if name:
                 raise AppApiError(response.status_code, detail, name)
             raise ApiError(response.status_code, detail)
+
+        if response.status_code == 204 or not response.content:
+            return {}
+
         return response.json()
 
 
