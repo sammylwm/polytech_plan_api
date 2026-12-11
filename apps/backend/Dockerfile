@@ -14,14 +14,14 @@ COPY packages/shared packages/shared
 
 # ставим зависимости бэкенда без самого исходного кода
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-install-project --package polytech_plan_api
+    uv sync --frozen --no-dev --no-install-project --package backend
 
 # копируем исходники shared и бэка
 COPY apps/backend apps/backend
 
 # доустанавливаем сам проект
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --package polytech_plan_api
+    uv sync --frozen --no-dev --package backend
 
 # финальный чистый образ
 FROM python:3.13-slim-bookworm
