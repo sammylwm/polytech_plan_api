@@ -16,5 +16,5 @@ class ScheduleApi(BaseApi):
             "/",
             response_model=ScheduleResponse,
             tg_uid=tg_uid,
-            json=body,
+            params=body,
         )
