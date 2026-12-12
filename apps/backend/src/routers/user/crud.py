@@ -12,7 +12,7 @@ from core.models.user import User
 async def patch_reminders(
     db: AsyncSession, user: User, user_model: UserRemindersRequest
 ) -> User:
-    updates = user_model.model_dump(exclude_unset=True)
+    updates = user_model.model_dump(exclude_unset=True, exclude_none=True)
     for key, value in updates.items():
         setattr(user, key, value)
     await db.commit()
