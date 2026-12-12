@@ -224,6 +224,15 @@ def render_day(day: date, schedule: ScheduleResponse) -> str:
     return "\n\n".join(parts)
 
 
+async def day_message(
+    schedule_api: ScheduleApi, tg_uid: int, day: date
+) -> InputRichMessage:
+    schedule = await schedule_api.get_schedule(
+        ScheduleRequest(start=day, end=day), tg_uid=tg_uid
+    )
+    return InputRichMessage(markdown=render_day(day, schedule))
+
+
 @router.message(Command("day", "nextday"))
 async def command_day(ms: Message, command: CommandObject, schedule_api: ScheduleApi):
     """Расписание на день"""
@@ -232,11 +241,8 @@ async def command_day(ms: Message, command: CommandObject, schedule_api: Schedul
     day = datetime.now(ZoneInfo("Europe/Moscow")).date()
     if command.command == "nextday":
         day += timedelta(days=1)
-    schedule = await schedule_api.get_schedule(
-        ScheduleRequest(start=day, end=day), tg_uid=ms.from_user.id
-    )
     await ms.answer_rich(
-        InputRichMessage(markdown=render_day(day, schedule)),
+        await day_message(schedule_api, ms.from_user.id, day),
         reply_markup=deadlines_keyboard(ms.from_user.id, day, day),
     )
 
