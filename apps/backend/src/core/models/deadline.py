@@ -8,6 +8,7 @@ from core.models.base import Base
 
 class Deadline(Base):
     group: Mapped[str] = mapped_column(String(64))
+    teacher_id: Mapped[str | None] = mapped_column(String(64))
     date: Mapped[datetime.date] = mapped_column(Date)
     subject: Mapped[str] = mapped_column(String(255))
     description: Mapped[str]

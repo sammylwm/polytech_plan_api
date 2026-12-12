@@ -2,6 +2,7 @@ import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .lib import STUDENT_GROUP
 from .status import END_AFTER_START
 
 
@@ -24,6 +25,7 @@ class DeadlineParsed(BaseModel):
     subject: str
     date: datetime.date
     homework: str
+    group: str | None = Field(default=None, pattern=rf"^{STUDENT_GROUP}$")
 
 
 class DeadlineCreate(DeadlineParsed):

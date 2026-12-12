@@ -13,6 +13,7 @@ from shared.status import (
     AI_NOT_CONFIGURED,
     AI_UNAVAILABLE,
     DATE_OR_TASK_REQUIRED,
+    DEADLINE_GROUP_REQUIRED,
     DEADLINE_NOT_FOUND,
     END_AFTER_START,
     GROUP_NOT_FOUND,
@@ -45,6 +46,7 @@ async def deadline_list(
     "/parse/",
     responses=build_responses(
         SUBJECT_REQUIRED,
+        DEADLINE_GROUP_REQUIRED,
         SUBJECT_NOT_FOUND,
         DATE_OR_TASK_REQUIRED,
         GROUP_NOT_FOUND,
@@ -69,6 +71,7 @@ async def deadline_parse(
     "/",
     status_code=status.HTTP_201_CREATED,
     responses=build_responses(
+        DEADLINE_GROUP_REQUIRED,
         SUBJECT_NOT_FOUND,
         GROUP_NOT_FOUND,
         TEACHER_NOT_FOUND,

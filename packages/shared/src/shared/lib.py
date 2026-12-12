@@ -1,9 +1,9 @@
-GROUP_PATTERN = r"^(?:[0-9]{3}-[0-9]{3,4}|[0-9]+)$"
-
-
 from collections.abc import Mapping
 
 from pydantic import BaseModel
+
+STUDENT_GROUP = r"[0-9]{3}-[0-9]{3,4}"
+GROUP_PATTERN = rf"^(?:{STUDENT_GROUP}|[0-9]+)$"
 
 
 class ErrorSchema(BaseModel):

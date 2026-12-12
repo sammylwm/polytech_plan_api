@@ -65,6 +65,8 @@ def render_deadlines(
     for task in tasks:
         day = task.date.strftime("%d.%m.%Y")
         group, label = (task.subject, day) if by_subject else (day, task.subject)
+        if task.group:
+            label = f"{label} · {task.group}"
         line = f"{label} - {task.homework}"
         if (
             len(blocks) + 2 + len(task.attachments) > 40
@@ -144,6 +146,8 @@ async def send_attachments(ms: Message, tasks: list[DeadlineRead]) -> None:
     failed = 0
     for task in tasks:
         caption = f"{task.subject} · {task.date:%d.%m.%Y}"
+        if task.group:
+            caption += f" · {task.group}"
         for attachment in task.attachments:
             kind, _, file_id = attachment.partition(":")
             if not file_id or kind not in {"photo", "document"}:

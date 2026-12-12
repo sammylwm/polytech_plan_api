@@ -56,6 +56,12 @@ END_AFTER_START = AppHTTPException(
     name="END_AFTER_START",
 )
 
+DEADLINE_GROUP_REQUIRED = AppHTTPException(
+    status_code=HTTPStatus.UNPROCESSABLE_CONTENT,
+    detail="Укажите одну группу в формате 221-361 или 221-3610.",
+    name="DEADLINE_GROUP_REQUIRED",
+)
+
 SUBJECT_REQUIRED = AppHTTPException(
     status_code=HTTPStatus.UNPROCESSABLE_CONTENT,
     detail="Не удалось определить предмет. По какому предмету этот дедлайн?",
@@ -150,6 +156,7 @@ ALL_ERRORS: tuple[AppHTTPException, ...] = (
     LK_UNAVAILABLE,
     BOT_FORBIDDEN,
     END_AFTER_START,
+    DEADLINE_GROUP_REQUIRED,
     SUBJECT_REQUIRED,
     SUBJECT_NOT_FOUND,
     DEADLINE_NOT_FOUND,

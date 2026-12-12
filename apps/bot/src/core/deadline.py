@@ -21,7 +21,12 @@ class DeadlineApi(BaseApi):
 
     async def create_deadline(self, body: DeadlineCreate, tg_uid: int) -> DeadlineRead:
         return await self.request(
-            "POST", "/", response_model=DeadlineRead, tg_uid=tg_uid, json=body
+            "POST",
+            "/",
+            response_model=DeadlineRead,
+            tg_uid=tg_uid,
+            json=body,
+            json_exclude_none=True,
         )
 
     async def parse_deadline(self, body: DeadlineParse, tg_uid: int) -> DeadlineParsed:

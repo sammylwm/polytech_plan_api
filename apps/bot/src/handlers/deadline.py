@@ -86,6 +86,7 @@ async def command_deadline(ms: Message, state: FSMContext) -> None:
     await state.set_state(AddDeadline.collecting)
     await ms.answer(
         "Отправь задание, например «Сдать лабораторную по физике до пятницы».\n"
+        "Преподавателям нужно указать одну группу, например «221-361, физика, сдать лабораторную до пятницы».\n"
         f"Можно добавить до {MAX_FILES} фото или документов, в том числе альбомом. "
         "Напиши задание в подписи или отдельным сообщением после файлов.\n"
         "Отмена /cancel"
@@ -100,10 +101,13 @@ async def cancel_deadline(ms: Message, state: FSMContext) -> None:
 
 
 def render_preview(draft: DeadlineCreate, token: str) -> InputRichMessage:
+    title = f"{draft.subject} · {draft.date:%d.%m.%Y}"
+    if draft.group:
+        title = f"Группа {draft.group} · {title}"
     return InputRichMessage(
         blocks=[
             InputRichBlockSectionHeading(text="Сохранить дедлайн?", size=1),
-            InputRichBlockParagraph(text=f"{draft.subject} · {draft.date:%d.%m.%Y}"),
+            InputRichBlockParagraph(text=title),
             InputRichBlockParagraph(text=draft.homework),
             InputRichBlockParagraph(text=f"Вложений: {len(draft.attachments)}"),
             InputRichBlockButtons(
@@ -169,6 +173,8 @@ async def receive_deadline(
         )
     except AppApiError as exc:
         if exc.name not in {
+            "DEADLINE_GROUP_REQUIRED",
+            "GROUP_NOT_FOUND",
             "SUBJECT_REQUIRED",
             "SUBJECT_NOT_FOUND",
             "DATE_OR_TASK_REQUIRED",

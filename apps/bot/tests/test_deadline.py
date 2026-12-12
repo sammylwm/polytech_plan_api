@@ -76,6 +76,16 @@ class DeadlineTests(unittest.IsolatedAsyncioTestCase):
                 return httpx.Response(
                     422, json={"name": "SUBJECT_REQUIRED", "detail": "Укажи предмет"}
                 )
+            if body["text"] == "без группы":
+                return httpx.Response(
+                    422,
+                    json={
+                        "name": "DEADLINE_GROUP_REQUIRED",
+                        "detail": "Укажите группу",
+                    },
+                )
+            if body["text"] == "221-361 физика":
+                return httpx.Response(200, json={**DRAFT, "group": "221-361"})
             return httpx.Response(200, json=DRAFT)
         return httpx.Response(201, json={"id": 1, **body})
 
@@ -121,6 +131,24 @@ class DeadlineTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.gather(self.send(yes), self.send(yes))
         self.assertEqual(
             self.requests[1:], [("/api/deadlines/", {**DRAFT, "attachments": []})]
+        )
+
+    async def test_teacher_group(self) -> None:
+        await self.send(text="/deadline")
+        await self.send(document=FILE, caption="без группы")
+        self.assertIn("Укажите группу", self.telegram.call_args.args[0].text)
+        await self.send(text="221-361 физика")
+        self.assertIn(
+            "221-361", self.telegram.call_args.args[0].rich_message.blocks[1].text
+        )
+        yes, _ = self.buttons()
+        await self.send(yes)
+        self.assertEqual(
+            self.requests[-1],
+            (
+                "/api/deadlines/",
+                {**DRAFT, "group": "221-361", "attachments": ["document:doc"]},
+            ),
         )
 
     async def test_album(self):

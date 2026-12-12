@@ -1,4 +1,4 @@
-PARSE_PROMPT = """You extract one homework deadline from a student's message.
+PARSE_PROMPT = """You extract one homework deadline from a student or teacher's message.
 Return JSON only: {"subject": <id or null>, "date": "YYYY-MM-DD" or null, "homework": "<text>"}.
 
 Input JSON: today (ISO date and weekday), subjects (id, full name, next lesson date or null), text.

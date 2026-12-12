@@ -1,11 +1,14 @@
 import json
+import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 from shared.deadline import AIDeadline, DeadlineCreate, DeadlineParsed, DeadlineRead
+from shared.lib import STUDENT_GROUP
 from shared.status import (
     DATE_OR_TASK_REQUIRED,
+    DEADLINE_GROUP_REQUIRED,
     DEADLINE_NOT_FOUND,
     INVALID_AI_RESPONSE,
     SUBJECT_NOT_FOUND,
@@ -20,6 +23,7 @@ from routers.schedule.crud import get_schedule, get_subjects, is_teacher
 from .ai import complete_json
 from .promt import PARSE_PROMPT
 
+GROUP_IN_TEXT = re.compile(rf"(?<![\w-]){STUDENT_GROUP}(?![\w-])")
 TIMEZONE = ZoneInfo("Europe/Moscow")
 LOOKAHEAD = timedelta(days=30)
 
@@ -36,11 +40,18 @@ WEEKDAYS = (
 
 async def parse_deadline(db: AsyncSession, group: str, text: str) -> DeadlineParsed:
     today = datetime.now(TIMEZONE).date()
-    subject_error = SUBJECT_NOT_FOUND if is_teacher(group) else SUBJECT_REQUIRED
+    target = None
+    if is_teacher(group):
+        groups = set(GROUP_IN_TEXT.findall(text))
+        if len(groups) != 1:
+            raise DEADLINE_GROUP_REQUIRED
+        target = groups.pop()
+        text = GROUP_IN_TEXT.sub(" ", text).strip()
+    subject_error = SUBJECT_NOT_FOUND if target else SUBJECT_REQUIRED
     subjects = await get_subjects(db, group)
     if not subjects:
         raise subject_error
-    nearest = await _nearest_lessons(db, group, today)
+    nearest = await _nearest_lessons(db, target or group, today)
     payload = {
         "today": f"{today.isoformat()} {WEEKDAYS[today.weekday()]}",
         "subjects": [
@@ -62,17 +73,24 @@ async def parse_deadline(db: AsyncSession, group: str, text: str) -> DeadlinePar
     if parsed.date is None or not homework:
         raise DATE_OR_TASK_REQUIRED
     return DeadlineParsed(
-        subject=subjects[parsed.subject], date=parsed.date, homework=homework
+        subject=subjects[parsed.subject],
+        date=parsed.date,
+        homework=homework,
+        group=target,
     )
 
 
 async def create_deadline(
     db: AsyncSession, group: str, body: DeadlineCreate
 ) -> DeadlineRead:
+    teacher_id = group if is_teacher(group) else None
+    if teacher_id and not body.group:
+        raise DEADLINE_GROUP_REQUIRED
     if body.subject not in await get_subjects(db, group):
         raise SUBJECT_NOT_FOUND
     deadline = Deadline(
-        group=group,
+        group=body.group if teacher_id and body.group else group,
+        teacher_id=teacher_id,
         date=body.date,
         subject=body.subject,
         description=body.homework.strip(),
@@ -86,9 +104,12 @@ async def create_deadline(
 async def list_deadlines(
     db: AsyncSession, group: str, start: date, end: date
 ) -> list[DeadlineRead]:
+    visible = Deadline.group == group
+    if is_teacher(group):
+        visible = visible | (Deadline.teacher_id == group)
     rows = await db.scalars(
         select(Deadline)
-        .where(Deadline.group == group, Deadline.date.between(start, end))
+        .where(visible, Deadline.date.between(start, end))
         .order_by(Deadline.date, Deadline.subject, Deadline.id)
     )
     return [_read(deadline) for deadline in rows]
@@ -97,7 +118,7 @@ async def list_deadlines(
 def _read(deadline: Deadline) -> DeadlineRead:
     return DeadlineRead(
         id=deadline.id,
-        group=deadline.group,
+        group=deadline.group if deadline.teacher_id else None,
         subject=deadline.subject,
         date=deadline.date,
         homework=deadline.description,
