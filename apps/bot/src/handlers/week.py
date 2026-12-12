@@ -23,6 +23,8 @@ from shared.schedule import Lesson, ScheduleRequest, ScheduleResponse
 
 from core import ScheduleApi, UserApi
 
+from .get_deadlines import deadlines_keyboard
+
 router = Router()
 logger = logging.getLogger(__name__)
 
@@ -64,7 +66,7 @@ async def get_week_schedule(
     by_date: dict[date, list[Lesson]] = {day: [] for day in days}
     for lesson in schedule.lessons:
         day = lesson_day(lesson, days)
-        if day in by_date:
+        if day is not None and day in by_date:
             by_date[day].append(lesson)
     return by_date
 
@@ -233,7 +235,10 @@ async def command_day(ms: Message, command: CommandObject, schedule_api: Schedul
     schedule = await schedule_api.get_schedule(
         ScheduleRequest(start=day, end=day), tg_uid=ms.from_user.id
     )
-    await ms.answer_rich(InputRichMessage(markdown=render_day(day, schedule)))
+    await ms.answer_rich(
+        InputRichMessage(markdown=render_day(day, schedule)),
+        reply_markup=deadlines_keyboard(ms.from_user.id, day, day),
+    )
 
 
 @router.message(Command("week"), StateFilter(None))
@@ -264,7 +269,10 @@ async def command_week(
     user = await user_api.get_user(ms.from_user.id)
     days = week_dates(day)
     by_date = await get_week_schedule(schedule_api, ms.from_user.id, days)
-    await ms.answer_rich(render_week(user.group, days, by_date, owner=ms.from_user.id))
+    await ms.answer_rich(
+        render_week(user.group, days, by_date, owner=ms.from_user.id),
+        reply_markup=deadlines_keyboard(ms.from_user.id, days[0], days[-1]),
+    )
 
 
 @router.callback_query(F.data.startswith("week:"))
@@ -292,6 +300,9 @@ async def week_action(
     except ValueError:
         await callback.answer("Некорректная кнопка.")
         return
+    if owner != callback.from_user.id:
+        await callback.answer("Открой своё расписание через /week.", show_alert=True)
+        return
     if action == "close":
         await callback.answer()
         try:
@@ -313,15 +324,18 @@ async def week_action(
 
     days = week_dates(day)
     by_date = await get_week_schedule(schedule_api, owner, days)
+    selected = int(action[3:]) if action.startswith("day") else None
+    visible = days if selected is None else [days[selected]]
+    keyboard = deadlines_keyboard(owner, visible[0], visible[-1])
     rich = render_week(
         user.group,
         days,
         by_date,
         owner=owner,
-        selected=int(action[3:]) if action.startswith("day") else None,
+        selected=selected,
     )
     try:
-        await callback.message.edit_text(rich_message=rich)
+        await callback.message.edit_text(rich_message=rich, reply_markup=keyboard)
     except TelegramBadRequest as exc:
         logger.warning("Не удалось обновить сообщение недели: %s", exc)
-        await callback.message.answer_rich(rich)
+        await callback.message.answer_rich(rich, reply_markup=keyboard)

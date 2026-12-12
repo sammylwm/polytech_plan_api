@@ -2,9 +2,13 @@ from collections.abc import Iterator
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from aiogram import Router
+from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
     InputRichBlockParagraph,
     InputRichBlockSectionHeading,
     InputRichMessage,
@@ -77,3 +81,65 @@ async def all_deadlines(ms: Message, deadline_api: DeadlineApi) -> None:
     tasks = await deadline_api.get_deadlines(period, ms.from_user.id)
     for page in render_deadlines(tasks, "Все дедлайны", by_subject=True):
         await ms.answer_rich(page)
+
+
+def deadlines_keyboard(owner: int, start: date, end: date) -> InlineKeyboardMarkup:
+    button = InlineKeyboardButton(
+        text="Показать дедлайны",
+        callback_data=f"schedule_tasks:{owner}:{start.isoformat()}:{end.isoformat()}",
+    )
+    return InlineKeyboardMarkup(inline_keyboard=[[button]])
+
+
+async def send_attachments(ms: Message, tasks: list[DeadlineRead]) -> None:
+    failed = 0
+    for task in tasks:
+        caption = f"{task.subject} · {task.date:%d.%m.%Y}"
+        for attachment in task.attachments:
+            kind, _, file_id = attachment.partition(":")
+            if not file_id or kind not in {"photo", "document"}:
+                failed += 1
+                continue
+            try:
+                if kind == "photo":
+                    await ms.answer_photo(file_id, caption=caption, parse_mode=None)
+                else:
+                    await ms.answer_document(file_id, caption=caption, parse_mode=None)
+            except TelegramBadRequest:
+                failed += 1
+    if failed:
+        await ms.answer(f"Не удалось отправить вложений: {failed}.")
+
+
+@router.callback_query(F.data.startswith("schedule_tasks:"))
+async def schedule_deadlines(
+    callback: CallbackQuery, deadline_api: DeadlineApi
+) -> None:
+    ms = callback.message
+    if not isinstance(ms, Message):
+        await callback.answer("Сообщение недоступно.")
+        return
+    try:
+        _, owner, first, last = (callback.data or "").split(":")
+        start = date.fromisoformat(first)
+        end = date.fromisoformat(last)
+        if (end - start).days not in (0, 5):
+            raise ValueError
+    except ValueError:
+        await callback.answer("Некорректный период.")
+        return
+    if owner != str(callback.from_user.id):
+        await callback.answer(
+            "Открой своё расписание через /day или /week.", show_alert=True
+        )
+        return
+    await callback.answer()
+    tasks = await deadline_api.get_deadlines(
+        DeadlineRequest(start=start, end=end), callback.from_user.id
+    )
+    period = (
+        f"{start:%d.%m.%Y}" if start == end else f"{start:%d.%m.%Y} - {end:%d.%m.%Y}"
+    )
+    for page in render_deadlines(tasks, f"Дедлайны · {period}", by_subject=False):
+        await ms.answer_rich(page)
+    await send_attachments(ms, tasks)

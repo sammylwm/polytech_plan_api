@@ -17,8 +17,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Build image
-        run: docker build .
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.13.13"
+
+      - name: Check workspace and Python sources
+        shell: bash
+        run: |
+          uv lock --check
+          sources=(apps/backend/src apps/bot/src apps/bot/tests packages/shared/src)
+          uvx ruff@0.17.6 check "${sources[@]}"
+          uvx ruff@0.17.6 format --check "${sources[@]}"
+
+      - name: Validate Compose and build both services
+        run: |
+          cp apps/backend/src/settings/envs/{template.env,.env}
+          cp apps/bot/src/settings/{template.env,.env}
+          docker compose config --quiet
+          docker compose build api bot
+
+      - name: Check API imports and migration graph
+        run: |
+          docker compose run --rm --no-deps -T --entrypoint python api \
+            -c 'from main import app; assert app.openapi()["paths"]'
+          docker compose run --rm --no-deps -T --entrypoint alembic api \
+            -c /app/apps/backend/alembic.ini heads
+
+      - name: Run bot tests
+        run: |
+          docker compose run --rm --no-deps -T \
+            -v "$GITHUB_WORKSPACE/apps/bot/tests:/tests:ro" \
+            --entrypoint python bot -m unittest discover -s /tests -v
 
   deploy:
     needs: ci
@@ -36,7 +66,7 @@ jobs:
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
     steps:
-      - name: Update api on the server
+      - name: Update API and bot on the server
         shell: bash
         run: |
           : "${DEPLOY_HOST:?Set DEPLOY_HOST in repository variables}"
@@ -77,5 +107,6 @@ jobs:
             exit 1
           fi
 
-          docker compose up -d --build --wait --wait-timeout 120 api
+          docker compose config --quiet
+          docker compose up -d --build --wait --wait-timeout 120 api bot
           REMOTE

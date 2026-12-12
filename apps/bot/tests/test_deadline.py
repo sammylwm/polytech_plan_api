@@ -48,6 +48,20 @@ class DeadlineTests(unittest.IsolatedAsyncioTestCase):
     def respond(self, request: httpx.Request) -> httpx.Response:
         if request.method == "GET":
             self.assertEqual(request.content, b"")
+            if request.url.path == "/api/schedule/":
+                return httpx.Response(200, json={"lessons": []})
+            if request.url.path == "/api/user/get/":
+                return httpx.Response(
+                    200,
+                    json={
+                        "id": 1,
+                        "tg_uid": 42,
+                        "group": "221-361",
+                        "fio": "Тест",
+                        "reminder_enabled": True,
+                        "reminder_time": "08:00",
+                    },
+                )
             self.assertEqual(request.url.path, "/api/deadlines/")
             self.requests.append(dict(request.url.params))
             return httpx.Response(200, json=self.results)
@@ -194,3 +208,54 @@ class DeadlineTests(unittest.IsolatedAsyncioTestCase):
             await self.send(text="/get_deadlines")
         self.telegram.assert_awaited_once()
         self.assertIn("/login", self.telegram.call_args.args[0].text)
+
+    def schedule_button(self) -> str:
+        button = self.telegram.call_args.args[0].reply_markup.inline_keyboard[0][0]
+        self.assertEqual(button.text, "Показать дедлайны")
+        return button.callback_data
+
+    async def test_day_files(self):
+        with patch("handlers.week.datetime") as clock:
+            clock.now.return_value = datetime(2026, 12, 17)
+            await self.send(text="/day")
+            today = self.schedule_button()
+            await self.send(text="/nextday")
+            tomorrow = self.schedule_button()
+        await self.send(today, uid=43)
+        self.assertFalse(self.requests)
+        await self.send(today)
+        self.assertEqual(
+            self.requests[-1],
+            {"start": "2026-12-17", "end": "2026-12-17", "tg_uid": "42"},
+        )
+        self.results = [
+            {"id": 1, **DRAFT, "attachments": ["photo:pic", "document:doc"]}
+        ]
+        await self.send(tomorrow)
+        self.assertEqual(
+            self.requests[-1],
+            {"start": "2026-12-18", "end": "2026-12-18", "tg_uid": "42"},
+        )
+        preview, photo, document = [
+            call.args[0] for call in self.telegram.await_args_list[-3:]
+        ]
+        self.assertIn(DRAFT["homework"], preview.rich_message.blocks[-1].text)
+        self.assertEqual(photo.photo, "pic")
+        self.assertEqual(document.document, "doc")
+        self.assertEqual(document.caption, "Физика · 18.12.2026")
+
+    async def test_week_navigation_deadlines(self):
+        await self.send(text="/week 2026-12-31")
+        await self.send(self.schedule_button())
+        await self.send("week:42:2026-12-28:day4")
+        await self.send(self.schedule_button())
+        await self.send("week:42:2026-12-28:next")
+        await self.send(self.schedule_button())
+        self.assertEqual(
+            self.requests,
+            [
+                {"start": "2026-12-28", "end": "2027-01-02", "tg_uid": "42"},
+                {"start": "2027-01-01", "end": "2027-01-01", "tg_uid": "42"},
+                {"start": "2027-01-04", "end": "2027-01-09", "tg_uid": "42"},
+            ],
+        )

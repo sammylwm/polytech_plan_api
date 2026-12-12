@@ -3,7 +3,7 @@
 .ruff_cache*
 .agents
 .codex
-.workflows
+.github
 tests
 **/__pycache__
 **/*.py[oc]
