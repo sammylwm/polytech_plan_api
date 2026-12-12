@@ -54,13 +54,15 @@ uv add --package shared <package>
 
 ```bash
 uv lock --check
-ruff check apps/backend/src apps/bot/src packages/shared/src
-ruff format --check apps/backend/src apps/bot/src packages/shared/src
+ruff check apps/backend/src apps/bot/src apps/bot/tests packages/shared/src
+ruff format --check apps/backend/src apps/bot/src apps/bot/tests packages/shared/src
+PYTHONPATH=apps/bot/src uv run --locked python -m unittest discover -s apps/bot/tests -v
 pyright -p apps/backend
 (cd apps/backend && PYTHONPATH=src uv run --locked --no-sync alembic heads)
 git diff --check
 ```
 
 - Ruff и Pyright запускаются из PATH. Конфигурация Pyright охватывает исходники backend.
-- В репозитории пока нет набора автотестов. Для изменённого поведения выполни целевую проверку без обращения к рабочим сервисам. После добавления тестов обнови этот раздел.
+- В pyproject.toml каждого приложения сохраняй src = ["src"] в [tool.ruff] и extend-select = ["I"] в [tool.ruff.lint]. Ruff определяет локальные импорты относительно этого файла, поэтому команды из корня workspace и из каталога приложения должны давать одинаковый результат. Для изменённых Python-файлов сначала выполни `ruff check --select I --fix <файлы>`, затем `ruff format <файлы>`. Проверь diff и не меняй посторонние файлы.
+- В Neovim conform.nvim запускает Ruff из каталога ближайшего pyproject.toml. После изменения настроек проверь сортировку также из apps/backend и apps/bot. Тесты запускай без обращения к рабочим сервисам.
 - Сравни результаты с исходным состоянием. Исправляй замечания своих изменений. Ограничивай автоисправления затронутыми файлами и проверяй diff. Не форматируй весь репозиторий без запроса.

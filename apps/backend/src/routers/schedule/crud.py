@@ -2,13 +2,14 @@ import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
 
-from core.models import OwnerSubjects, ScheduleKind, WeekSchedule
 from shared.lib import AppHTTPException
 from shared.schedule import Lesson, ScheduleResponse
 from shared.status import GROUP_NOT_FOUND, SCHEDULE_NOT_READY
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.models import OwnerSubjects, ScheduleKind, WeekSchedule
 
 from .client import fetch_group, fetch_teacher
 from .parser import expand, parse_grid, parse_teacher

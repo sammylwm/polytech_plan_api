@@ -1,4 +1,3 @@
-from settings.config import settings
 from shared.auth import (
     AuthInLk,
     AuthResponse,
@@ -7,6 +6,8 @@ from shared.auth import (
     LoginStatus,
     LoginSubmit,
 )
+
+from settings.config import settings
 
 from .api import BaseApi
 

@@ -1,3 +1,4 @@
+from pydantic import TypeAdapter
 from shared.deadline import (
     DeadlineCreate,
     DeadlineParse,
@@ -12,14 +13,11 @@ from core.api import BaseApi
 class DeadlineApi(BaseApi):
     prefix = "/deadlines"
 
-    async def get_deadlines(self, body: DeadlineRequest, tg_uid: int) -> DeadlineRead:
-        return await self.request(
-            "GET",
-            "/",
-            response_model=DeadlineRead,
-            tg_uid=tg_uid,
-            json=body,
-        )
+    async def get_deadlines(
+        self, body: DeadlineRequest, tg_uid: int
+    ) -> list[DeadlineRead]:
+        data = await self.request("GET", "/", tg_uid=tg_uid, params=body)
+        return TypeAdapter(list[DeadlineRead]).validate_python(data)
 
     async def create_deadline(self, body: DeadlineCreate, tg_uid: int) -> DeadlineRead:
         return await self.request(
@@ -31,6 +29,7 @@ class DeadlineApi(BaseApi):
             "POST",
             "/parse/",
             response_model=DeadlineParsed,
+            timeout=45.0,
             tg_uid=tg_uid,
             json=body,
         )

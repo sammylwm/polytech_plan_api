@@ -1,18 +1,19 @@
 from contextlib import asynccontextmanager
 
 import uvicorn
-from admin import setup_admin
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
-from core.models import db_helper
 from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
+from shared.lib import AppHTTPException
+
+from admin import setup_admin
+from core.models import db_helper
 from routers import router
 from routers.auth.page import router as login_page_router
 from scheduler import get_reminders
 from settings.config import settings
-from shared.lib import AppHTTPException
 
 
 @asynccontextmanager

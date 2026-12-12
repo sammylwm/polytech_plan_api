@@ -1,7 +1,6 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query
-from lib.deps import SessionDep, UserDep
 from shared.lib import build_responses
 from shared.schedule import ScheduleRequest, ScheduleResponse
 from shared.status import (
@@ -13,6 +12,8 @@ from shared.status import (
     TEACHER_NOT_FOUND,
     UPSTREAM_UNAVAILABLE,
 )
+
+from lib.deps import SessionDep, UserDep
 
 from . import crud
 

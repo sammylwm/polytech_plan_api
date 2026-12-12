@@ -2,6 +2,7 @@ import logging
 
 import httpx
 from aiogram.types import ErrorEvent, Message, Update
+
 from core.api import ApiError, AppApiError
 
 logger = logging.getLogger(__name__)
@@ -27,7 +28,8 @@ async def on_error(event: ErrorEvent) -> bool:
             await message.answer(
                 "Похоже, ты ещё не зарегистрирован. Нажми /login, чтобы создать профиль."
             )
-        await message.answer(exc.detail)
+            return True
+        await message.answer(exc.detail, parse_mode=None)
         return True
     if isinstance(exc, ApiError):
         logger.warning("API error %s: %s", exc.status_code, exc.detail)

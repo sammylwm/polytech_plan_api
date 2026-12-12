@@ -1,7 +1,8 @@
-from core.models import Deadline, OwnerSubjects, WeekSchedule, db_helper
-from core.models.user import User
 from fastapi import FastAPI
 from sqladmin import Admin, ModelView
+
+from core.models import Deadline, OwnerSubjects, WeekSchedule, db_helper
+from core.models.user import User
 
 
 class UserAdmin(ModelView, model=User):

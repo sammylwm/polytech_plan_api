@@ -2,10 +2,11 @@ import datetime
 from enum import StrEnum
 from typing import Any
 
-from core.models.base import Base
 from sqlalchemy import Date, DateTime, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+
+from core.models.base import Base
 
 
 class ScheduleKind(StrEnum):

@@ -3,6 +3,7 @@ from typing import Any
 
 from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject
+
 from core import ApiClient, AuthApi, DeadlineApi, ScheduleApi, UserApi
 
 

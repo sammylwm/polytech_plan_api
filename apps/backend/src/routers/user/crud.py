@@ -1,11 +1,12 @@
 from collections.abc import Sequence
 
-from core.models.user import User
 from shared.status import USER_ALREADY_EXISTS
 from shared.user import UserRemindersRequest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.models.user import User
 
 
 async def patch_reminders(

@@ -5,6 +5,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums.parse_mode import ParseMode
 from aiogram.types import ErrorEvent
+
 from commands import collect_commands
 from core.api import ApiClient
 from error import on_error

@@ -1,9 +1,7 @@
 import hmac
 from typing import Annotated
 
-from core.models import db_helper
 from fastapi import APIRouter, Depends, Header
-from settings.config import settings
 from shared.auth import (
     AuthInLk,
     AuthResponse,
@@ -24,6 +22,9 @@ from shared.status import (
     TOO_MANY_ATTEMPTS,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.models import db_helper
+from settings.config import settings
 
 from . import crud, sessions
 

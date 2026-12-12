@@ -1,8 +1,9 @@
 import datetime
 
-from core.models.base import Base
 from sqlalchemy import BigInteger, DateTime, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
+
+from core.models.base import Base
 
 
 class LoginSession(Base):

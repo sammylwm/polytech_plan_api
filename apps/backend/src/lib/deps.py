@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from core.models import User, db_helper
 from fastapi import Depends, Query
 from shared.status import USER_NOT_FOUND
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.models import User, db_helper
 
 SessionDep = Annotated[AsyncSession, Depends(db_helper.session_getter)]
 
