@@ -9,8 +9,13 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    InputMediaDocument,
+    InputMediaPhoto,
+    InputRichBlockDocument,
     InputRichBlockParagraph,
+    InputRichBlockPhoto,
     InputRichBlockSectionHeading,
+    InputRichBlockUnion,
     InputRichMessage,
     Message,
 )
@@ -21,13 +26,29 @@ from core import DeadlineApi
 router = Router()
 
 
+def attachment_blocks(
+    task: DeadlineRead,
+) -> Iterator[InputRichBlockPhoto | InputRichBlockDocument | InputRichBlockParagraph]:
+    for attachment in task.attachments:
+        kind, _, file_id = attachment.partition(":")
+        if kind == "photo" and file_id:
+            yield InputRichBlockPhoto(photo=InputMediaPhoto(media=file_id))
+        elif kind == "document" and file_id:
+            yield InputRichBlockDocument(document=InputMediaDocument(media=file_id))
+        else:
+            yield InputRichBlockParagraph(text="Вложение недоступно.")
+
+
 def render_deadlines(
     tasks: list[DeadlineRead], title: str, *, by_subject: bool
-) -> Iterator[InputRichMessage]:
+) -> Iterator[tuple[InputRichMessage, list[DeadlineRead]]]:
     header = InputRichBlockSectionHeading(text=title, size=1)
     if not tasks:
-        yield InputRichMessage(
-            blocks=[header, InputRichBlockParagraph(text="Дедлайнов нет.")]
+        yield (
+            InputRichMessage(
+                blocks=[header, InputRichBlockParagraph(text="Дедлайнов нет.")]
+            ),
+            [],
         )
         return
 
@@ -36,15 +57,23 @@ def render_deadlines(
     else:
         tasks = sorted(tasks, key=lambda t: (t.date, t.subject.casefold(), t.id))
 
-    blocks: list = [header]
+    blocks: list[InputRichBlockUnion] = [header]
+    attached: list[DeadlineRead] = []
+    media_count = 0
     previous = None
     length = 0
     for task in tasks:
         day = task.date.strftime("%d.%m.%Y")
         group, label = (task.subject, day) if by_subject else (day, task.subject)
         line = f"{label} - {task.homework}"
-        if len(blocks) >= 40 or length + len(group) + len(line) > 3500:
-            yield InputRichMessage(blocks=blocks)
+        if (
+            len(blocks) + 2 + len(task.attachments) > 40
+            or length + len(group) + len(line) > 3500
+            or media_count + len(task.attachments) > 10
+        ):
+            yield InputRichMessage(blocks=blocks), attached
+            attached = []
+            media_count = 0
             blocks = [header]
             length = 0
             previous = None
@@ -53,8 +82,30 @@ def render_deadlines(
             length += len(group)
             previous = group.casefold()
         blocks.append(InputRichBlockParagraph(text=line))
+        if task.attachments:
+            blocks.extend(attachment_blocks(task))
+            attached.append(task)
+            media_count += len(task.attachments)
         length += len(line)
-    yield InputRichMessage(blocks=blocks)
+    yield InputRichMessage(blocks=blocks), attached
+
+
+async def send_deadlines(
+    ms: Message, tasks: list[DeadlineRead], title: str, *, by_subject: bool = False
+) -> None:
+    for page, attached in render_deadlines(tasks, title, by_subject=by_subject):
+        try:
+            await ms.answer_rich(page)
+        except TelegramBadRequest:
+            if not attached:
+                raise
+            text_blocks: list[InputRichBlockUnion] = [
+                block
+                for block in page.blocks or []
+                if not isinstance(block, (InputRichBlockPhoto, InputRichBlockDocument))
+            ]
+            await ms.answer_rich(InputRichMessage(blocks=text_blocks))
+            await send_attachments(ms, attached)
 
 
 @router.message(Command("get_deadlines"))
@@ -68,8 +119,7 @@ async def get_deadlines(ms: Message, deadline_api: DeadlineApi) -> None:
     period = DeadlineRequest(start=monday, end=sunday)
     tasks = await deadline_api.get_deadlines(period, ms.from_user.id)
     title = f"Дедлайны на неделю · {monday:%d.%m} - {sunday:%d.%m.%Y}"
-    for page in render_deadlines(tasks, title, by_subject=False):
-        await ms.answer_rich(page)
+    await send_deadlines(ms, tasks, title)
 
 
 @router.message(Command("all_deadlines"))
@@ -79,8 +129,7 @@ async def all_deadlines(ms: Message, deadline_api: DeadlineApi) -> None:
         return
     period = DeadlineRequest(start=date.min, end=date.max)
     tasks = await deadline_api.get_deadlines(period, ms.from_user.id)
-    for page in render_deadlines(tasks, "Все дедлайны", by_subject=True):
-        await ms.answer_rich(page)
+    await send_deadlines(ms, tasks, "Все дедлайны", by_subject=True)
 
 
 def deadlines_keyboard(owner: int, start: date, end: date) -> InlineKeyboardMarkup:
@@ -140,6 +189,4 @@ async def schedule_deadlines(
     period = (
         f"{start:%d.%m.%Y}" if start == end else f"{start:%d.%m.%Y} - {end:%d.%m.%Y}"
     )
-    for page in render_deadlines(tasks, f"Дедлайны · {period}", by_subject=False):
-        await ms.answer_rich(page)
-    await send_attachments(ms, tasks)
+    await send_deadlines(ms, tasks, f"Дедлайны · {period}")

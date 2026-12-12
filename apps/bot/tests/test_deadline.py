@@ -6,6 +6,8 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 from aiogram import Bot, Dispatcher
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import SendRichMessage
 from aiogram.types import Update
 
 from commands import collect_commands
@@ -236,13 +238,44 @@ class DeadlineTests(unittest.IsolatedAsyncioTestCase):
             self.requests[-1],
             {"start": "2026-12-18", "end": "2026-12-18", "tg_uid": "42"},
         )
-        preview, photo, document = [
-            call.args[0] for call in self.telegram.await_args_list[-3:]
+        self.assert_rich_files()
+
+    def assert_rich_files(self):
+        message = self.telegram.call_args.args[0]
+        self.assertIsInstance(message, SendRichMessage)
+        files = {}
+        payload = self.bot.session.prepare_value(
+            message.rich_message, bot=self.bot, files=files
+        )
+        self.assertFalse(files)
+        blocks = json.loads(payload)["blocks"]
+        self.assertIn(DRAFT["homework"], blocks[-3]["text"])
+        self.assertEqual(blocks[-2]["photo"]["media"], "pic")
+        self.assertEqual(blocks[-1]["document"]["media"], "doc")
+
+    async def test_rich_files_in_both_lists(self):
+        self.results = [
+            {"id": 1, **DRAFT, "attachments": ["photo:pic", "document:doc"]}
         ]
-        self.assertIn(DRAFT["homework"], preview.rich_message.blocks[-1].text)
+        for command in ("/get_deadlines", "/all_deadlines"):
+            self.telegram.reset_mock()
+            await self.send(text=command)
+            self.telegram.assert_awaited_once()
+            self.assert_rich_files()
+
+    async def test_rejected_rich_media(self):
+        self.results = [
+            {"id": 1, **DRAFT, "attachments": ["photo:pic", "document:doc"]}
+        ]
+        rejected = TelegramBadRequest(method=AsyncMock(), message="Bad media")
+        self.telegram.side_effect = [rejected, True, True, True]
+        await self.send(text="/get_deadlines")
+        _, text, photo, document = [
+            call.args[0] for call in self.telegram.await_args_list
+        ]
+        self.assertIn(DRAFT["homework"], text.rich_message.blocks[-1].text)
         self.assertEqual(photo.photo, "pic")
         self.assertEqual(document.document, "doc")
-        self.assertEqual(document.caption, "Физика · 18.12.2026")
 
     async def test_week_navigation_deadlines(self):
         await self.send(text="/week 2026-12-31")
