@@ -6,7 +6,6 @@ from aiogram.types import (
     InputRichMessage,
     Message,
 )
-
 from core.api import AppApiError
 from core.auth import AuthApi
 from core.user import UserApi

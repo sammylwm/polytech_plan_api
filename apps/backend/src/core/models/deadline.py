@@ -1,9 +1,8 @@
 import datetime
 
+from core.models.base import Base
 from sqlalchemy import ARRAY, Date, String
 from sqlalchemy.orm import Mapped, mapped_column
-
-from core.models.base import Base
 
 
 class Deadline(Base):

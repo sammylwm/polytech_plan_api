@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
+from lib.deps import SessionDep, UserDep
 from shared.deadline import (
     DeadlineCreate,
     DeadlineParse,
@@ -24,8 +25,6 @@ from shared.status import (
     TEACHER_NOT_FOUND,
     UPSTREAM_UNAVAILABLE,
 )
-
-from lib.deps import SessionDep, UserDep
 
 from . import crud
 

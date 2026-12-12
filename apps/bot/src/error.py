@@ -2,7 +2,6 @@ import logging
 
 import httpx
 from aiogram.types import ErrorEvent, Message, Update
-
 from core.api import ApiError, AppApiError
 
 logger = logging.getLogger(__name__)

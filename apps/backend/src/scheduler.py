@@ -1,9 +1,8 @@
 from datetime import datetime
 
+from core.models import User, db_helper
 from redis.client import Redis
 from sqlalchemy import select
-
-from core.models import User, db_helper
 
 
 async def get_reminders(redis: Redis) -> list[int]:

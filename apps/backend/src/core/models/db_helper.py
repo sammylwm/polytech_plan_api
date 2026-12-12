@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 
+from settings.config import settings
 from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -7,8 +8,6 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
-
-from settings.config import settings
 
 
 class DatabaseHelper:

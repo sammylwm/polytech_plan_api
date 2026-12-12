@@ -19,9 +19,8 @@ from aiogram.types import (
     RichMessageButton,
     RichTextBold,
 )
-from shared.schedule import Lesson, ScheduleRequest, ScheduleResponse
-
 from core import ScheduleApi, UserApi
+from shared.schedule import Lesson, ScheduleRequest, ScheduleResponse
 
 router = Router()
 logger = logging.getLogger(__name__)

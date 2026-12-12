@@ -7,6 +7,8 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qsl
 
 import httpx
+from core.models import LoginSession, User
+from settings.config import settings
 from shared.auth import LoginCreate, LoginLink, LoginStatus, LoginSubmit
 from shared.lib import AppHTTPException
 from shared.status import (
@@ -17,9 +19,6 @@ from shared.status import (
 )
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from core.models import LoginSession, User
-from settings.config import settings
 
 from .crud import check_login_with_passord_crud
 

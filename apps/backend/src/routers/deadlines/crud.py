@@ -2,7 +2,9 @@ import json
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from core.models import Deadline
 from pydantic import ValidationError
+from routers.schedule.crud import get_schedule, get_subjects, is_teacher
 from shared.deadline import AIDeadline, DeadlineCreate, DeadlineParsed, DeadlineRead
 from shared.status import (
     DATE_OR_TASK_REQUIRED,
@@ -13,9 +15,6 @@ from shared.status import (
 )
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from core.models import Deadline
-from routers.schedule.crud import get_schedule, get_subjects, is_teacher
 
 from .ai import complete_json
 from .promt import PARSE_PROMPT

@@ -1,7 +1,6 @@
 import httpx
-from shared.status import AI_NOT_CONFIGURED, AI_UNAVAILABLE, INVALID_AI_RESPONSE
-
 from settings.config import settings
+from shared.status import AI_NOT_CONFIGURED, AI_UNAVAILABLE, INVALID_AI_RESPONSE
 
 TRANSPORT_ERRORS = (httpx.HTTPError, OSError)
 RESPONSE_ERRORS = (ValueError, TypeError, KeyError, IndexError)
