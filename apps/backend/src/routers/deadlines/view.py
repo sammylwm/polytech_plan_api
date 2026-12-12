@@ -39,7 +39,13 @@ async def deadline_list(
     db: SessionDep,
     user: UserDep,
 ) -> list[DeadlineRead]:
-    return await crud.list_deadlines(db, user.group, filters.start, filters.end)
+    return await crud.list_deadlines(
+        db,
+        user.group,
+        filters.start,
+        filters.end,
+        deletable_only=filters.deletable_only,
+    )
 
 
 @router.post(
@@ -95,6 +101,7 @@ async def deadline_create(
 )
 async def deadline_delete(
     deadline_id: int,
+    user: UserDep,
     db: SessionDep,
 ) -> None:
-    await crud.delete_deadline(db, deadline_id)
+    await crud.delete_deadline(db, deadline_id, user.group)

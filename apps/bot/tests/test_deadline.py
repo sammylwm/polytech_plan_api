@@ -67,6 +67,16 @@ class DeadlineTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(request.url.path, "/api/deadlines/")
             self.requests.append(dict(request.url.params))
             return httpx.Response(200, json=self.results)
+        if request.method == "DELETE":
+            self.assertEqual(request.url.params["tg_uid"], "42")
+            self.requests.append(("DELETE", request.url.path))
+            for task in self.results:
+                if request.url.path == f"/api/deadlines/{task['id']}/":
+                    self.results.remove(task)
+                    return httpx.Response(204)
+            return httpx.Response(
+                404, json={"name": "DEADLINE_NOT_FOUND", "detail": "Удалено"}
+            )
         self.assertEqual(request.method, "POST")
         self.assertEqual(request.url.params["tg_uid"], "42")
         body = json.loads(request.content)
@@ -320,3 +330,45 @@ class DeadlineTests(unittest.IsolatedAsyncioTestCase):
                 {"start": "2027-01-04", "end": "2027-01-09", "tg_uid": "42"},
             ],
         )
+
+    async def test_delete_deadline(self) -> None:
+        self.results = [
+            {"id": i, **DRAFT, "group": "221-361", "homework": "Текст " * 100}
+            for i in range(1, 6)
+        ]
+        await self.send(text="/delete_deadline")
+        self.assertEqual(self.requests[0]["deletable_only"], "true")
+        blocks = self.telegram.call_args.args[0].rich_message.blocks
+        self.assertIn("1 из 2", blocks[1].text)
+        await self.send(blocks[-1].buttons[0].callback_data)
+        blocks = self.telegram.call_args.args[0].rich_message.blocks
+        self.assertIn("2 из 2", blocks[1].text)
+        ask = blocks[-3].buttons[0].callback_data
+        await self.send(ask)
+        blocks = self.telegram.call_args.args[0].rich_message.blocks
+        self.assertIn("221-361", blocks[2].text)
+        self.assertEqual(blocks[3].text, "Текст " * 100)
+        cancel, yes = [button.callback_data for button in blocks[-1].buttons]
+        await self.send(cancel)
+        self.assertIn(
+            "2 из 2", self.telegram.call_args.args[0].rich_message.blocks[1].text
+        )
+        await self.send(ask)
+        await self.send(yes, uid=43)
+        self.assertTrue(self.telegram.call_args.args[0].show_alert)
+        self.assertEqual(len(self.results), 5)
+        await self.send(yes)
+        self.assertEqual(self.requests[-2], ("DELETE", "/api/deadlines/5/"))
+        blocks = self.telegram.call_args.args[0].rich_message.blocks
+        self.assertIn("удалён", blocks[1].text)
+        self.assertIn("1 из 1", blocks[2].text)
+        await self.send(yes)
+        self.assertIn(
+            "уже удалён", self.telegram.call_args.args[0].rich_message.blocks[1].text
+        )
+        self.assertEqual(len(self.results), 4)
+
+    async def test_delete_empty(self) -> None:
+        await self.send(text="/delete_deadline")
+        blocks = self.telegram.call_args.args[0].rich_message.blocks
+        self.assertIn("Нет доступных", blocks[-1].text)

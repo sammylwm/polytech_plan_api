@@ -14,7 +14,7 @@ from shared.status import (
     SUBJECT_NOT_FOUND,
     SUBJECT_REQUIRED,
 )
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.models import Deadline
@@ -101,12 +101,24 @@ async def create_deadline(
     return _read(deadline)
 
 
-async def list_deadlines(
-    db: AsyncSession, group: str, start: date, end: date
-) -> list[DeadlineRead]:
-    visible = Deadline.group == group
+def _deadline_scope(group: str, *, deletable_only: bool) -> ColumnElement[bool]:
+    own_group = Deadline.group == group
     if is_teacher(group):
-        visible = visible | (Deadline.teacher_id == group)
+        return own_group | (Deadline.teacher_id == group)
+    if deletable_only:
+        return own_group & Deadline.teacher_id.is_(None)
+    return own_group
+
+
+async def list_deadlines(
+    db: AsyncSession,
+    group: str,
+    start: date,
+    end: date,
+    *,
+    deletable_only: bool = False,
+) -> list[DeadlineRead]:
+    visible = _deadline_scope(group, deletable_only=deletable_only)
     rows = await db.scalars(
         select(Deadline)
         .where(visible, Deadline.date.between(start, end))
@@ -126,11 +138,14 @@ def _read(deadline: Deadline) -> DeadlineRead:
     )
 
 
-async def delete_deadline(db: AsyncSession, deadline_id: int) -> None:
-    deadline = await db.get(Deadline, deadline_id)
-    if deadline is None:
+async def delete_deadline(db: AsyncSession, deadline_id: int, group: str) -> None:
+    deleted = await db.scalar(
+        delete(Deadline)
+        .where(Deadline.id == deadline_id, _deadline_scope(group, deletable_only=True))
+        .returning(Deadline.id)
+    )
+    if deleted is None:
         raise DEADLINE_NOT_FOUND
-    await db.delete(deadline)
     await db.commit()
 
 

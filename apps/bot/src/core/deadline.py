@@ -39,5 +39,5 @@ class DeadlineApi(BaseApi):
             json=body,
         )
 
-    async def delete_deadline(self, tg_uid: int):
-        await self.request("DELETE", f"/{tg_uid}/")
+    async def delete_deadline(self, deadline_id: int, tg_uid: int) -> None:
+        await self.request("DELETE", f"/{deadline_id}/", tg_uid=tg_uid)

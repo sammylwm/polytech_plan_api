@@ -10,6 +10,8 @@ class DeadlineRequest(BaseModel):
     start: datetime.date = Field(default_factory=lambda: datetime.date.today())
     end: datetime.date = Field(default_factory=lambda: datetime.date.today())
 
+    deletable_only: bool = Field(default=False, exclude_if=lambda value: not value)
+
     @model_validator(mode="after")
     def check_dates(self) -> "DeadlineRequest":
         if self.end < self.start:

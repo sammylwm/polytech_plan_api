@@ -1,9 +1,10 @@
 import json
 import unittest
+from datetime import date
 from unittest.mock import AsyncMock, patch
 
 import httpx
-from sqlalchemy import and_
+from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.models import Deadline, User, db_helper
@@ -111,3 +112,40 @@ class TeacherDeadlines(unittest.IsolatedAsyncioTestCase):
         row = self.db.add.call_args.args[0]
         self.assertEqual(row.group, "221-361")
         self.assertIsNone(row.teacher_id)
+
+    async def test_delete_permissions(self) -> None:
+        for owner in ("12345", "221-361"):
+            self.user.group = owner
+            self.db.scalars.return_value = []
+            result = await self.client.get(
+                "",
+                params={
+                    "deletable_only": "true",
+                    "start": "2026-01-01",
+                    "end": "2026-01-01",
+                },
+            )
+            self.assertEqual(result.status_code, 200)
+            visible = self.db.scalars.await_args.args[0].whereclause
+            self.db.scalar.return_value = 7
+            result = await self.client.delete("7/")
+            self.assertEqual(result.status_code, 204)
+            allowed = Deadline.group == owner
+            if owner == "12345":
+                allowed = allowed | (Deadline.teacher_id == owner)
+            else:
+                allowed = allowed & Deadline.teacher_id.is_(None)
+            predicate = self.db.scalar.await_args.args[0].whereclause
+            expected_delete = delete(Deadline).where(Deadline.id == 7, allowed)
+            self.assertTrue(predicate.compare(expected_delete.whereclause))
+            day = date(2026, 1, 1)
+            expected_list = select(Deadline).where(
+                allowed, Deadline.date.between(day, day)
+            )
+            self.assertTrue(visible.compare(expected_list.whereclause))
+        self.db.commit.reset_mock()
+        self.db.scalar.return_value = None
+        result = await self.client.delete("7/")
+        self.assertEqual(result.status_code, 404)
+        self.assertEqual(result.json()["name"], "DEADLINE_NOT_FOUND")
+        self.db.commit.assert_not_awaited()

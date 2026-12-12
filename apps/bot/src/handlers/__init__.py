@@ -4,6 +4,7 @@ from . import (
     auth,
     common,
     deadline,
+    delete_deadline,
     exit,
     get_deadlines,
     profile,
@@ -19,5 +20,6 @@ router.include_routers(
     profile.router,
     exit.router,
     deadline.router,
+    delete_deadline.router,
     get_deadlines.router,
 )
